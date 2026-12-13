@@ -1,0 +1,7 @@
+# Angsuran anuitas, dihitung terpisah dengan Python Decimal (presisi 40 digit): P*r/(1-(1+r)^-n), r = bunga/12
+loan,annual_rate,months,monthly
+100000000,0.12,12,8884878.87
+400000000,0.085,180,3938958.23
+1000000000,0.0775,240,8209485.64
+250000000,0,60,4166666.67
+600000000,0.11,300,5880678.46

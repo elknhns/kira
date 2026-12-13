@@ -1,0 +1,49 @@
+{
+  "start_month": "2026-12",
+  "horizon_months": 120,
+  "liquid": 142300000,
+  "monthly_saving": 7000000,
+  "monthly_income": 18345678,
+  "annual_return": 0.06,
+  "inflation": 0.03,
+  "installments": [
+    {
+      "name": "KTA",
+      "monthly": 2290000,
+      "months_left": 10
+    },
+    {
+      "name": "Laptop",
+      "monthly": 500000,
+      "months_left": 8
+    },
+    {
+      "name": "Kulkas",
+      "monthly": 450000,
+      "months_left": 4
+    }
+  ],
+  "goals": [
+    {
+      "id": "emergency",
+      "name": "Dana darurat",
+      "target": 60000000,
+      "inflation_linked": true
+    },
+    {
+      "id": "dp",
+      "name": "DP rumah",
+      "target": 250000000,
+      "target_month": "2030-12",
+      "inflation_linked": true
+    },
+    {
+      "id": "wedding",
+      "name": "Nikah",
+      "target": 150000000,
+      "target_month": "2029-06",
+      "inflation_linked": true
+    }
+  ],
+  "events": []
+}

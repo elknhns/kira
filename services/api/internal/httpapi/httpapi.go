@@ -25,9 +25,11 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"kira/services/api/internal/credit"
+	"kira/services/api/internal/goals"
 	"kira/services/api/internal/ledger"
 	"kira/services/api/internal/market"
 	"kira/services/api/internal/reports"
+	"kira/services/api/internal/sim"
 )
 
 type Deps struct {
@@ -35,6 +37,8 @@ type Deps struct {
 	Ledger     *ledger.Ledger
 	Credit     *credit.Credit
 	Reports    *reports.Reports
+	Goals      *goals.Goals
+	Sim        *sim.Sim
 	DemoUserID uuid.UUID
 	Now        func() time.Time
 }
@@ -57,6 +61,8 @@ func Router(d Deps) http.Handler {
 		r.Get("/accounts/{id}", s.getAccount)
 		r.Get("/entries", s.listEntries)
 		r.Get("/debts", s.getDebts)
+		r.Get("/goals", s.listGoals)
+		r.Get("/simulation/baseline", s.simulationBaseline)
 		r.Get("/reports/net-worth", s.netWorth)
 		r.Get("/reports/cashflow", s.cashflow)
 	})
@@ -182,7 +188,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan", "")
 	case errors.Is(err, ledger.ErrAlreadyReversed):
 		writeProblem(w, http.StatusConflict, "ALREADY_REVERSED", "Jurnal sudah dikoreksi", "")
-	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, errBadParam):
+	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, goals.ErrGoalInvalid), errors.Is(err, errBadParam):
 		writeProblem(w, http.StatusBadRequest, "INVALID_REQUEST", "Permintaan tidak valid", err.Error())
 	case errors.Is(err, market.ErrRateUnavailable):
 		writeProblem(w, http.StatusServiceUnavailable, "RATE_UNAVAILABLE", "Kurs belum tersedia", "")

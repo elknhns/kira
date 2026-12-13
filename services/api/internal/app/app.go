@@ -9,11 +9,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"kira/services/api/internal/credit"
+	"kira/services/api/internal/goals"
 	"kira/services/api/internal/httpapi"
 	"kira/services/api/internal/ledger"
 	"kira/services/api/internal/market"
 	"kira/services/api/internal/platform"
 	"kira/services/api/internal/reports"
+	"kira/services/api/internal/sim"
 )
 
 type App struct {
@@ -22,6 +24,8 @@ type App struct {
 	Market  *market.Market
 	Credit  *credit.Credit
 	Reports *reports.Reports
+	Goals   *goals.Goals
+	Sim     *sim.Sim
 	Handler http.Handler
 }
 
@@ -33,6 +37,8 @@ func New(ctx context.Context, cfg platform.Config) (*App, error) {
 	a := &App{DB: db, Ledger: ledger.New(db), Market: market.New(db)}
 	a.Credit = credit.New(db, a.Ledger)
 	a.Reports = reports.New(a.Ledger, a.Market, a.Credit)
-	a.Handler = httpapi.Router(httpapi.Deps{DB: db, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, DemoUserID: cfg.DemoUserID})
+	a.Goals = goals.New(db, a.Ledger)
+	a.Sim = sim.New(a.Reports, a.Credit, a.Goals)
+	a.Handler = httpapi.Router(httpapi.Deps{DB: db, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, Goals: a.Goals, Sim: a.Sim, DemoUserID: cfg.DemoUserID})
 	return a, nil
 }

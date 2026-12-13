@@ -89,6 +89,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tujuan keuangan (amplop goal) dengan target dan saldo, urut prioritas */
+        get: operations["listGoals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/simulation/baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Input engine simulasi dari data nyata (dijalankan di browser lewat WASM)
+         * @description Pengecualian aturan uang-sebagai-string: `input` adalah masukan engine simulasi (float, dibulatkan ke rupiah), bukan angka pembukuan. Angka asal untuk ditampilkan ada di field Money di luar `input`.
+         */
+        get: operations["getSimulationBaseline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/net-worth": {
         parameters: {
             query?: never;
@@ -272,6 +309,75 @@ export interface components {
             headroom: components["schemas"]["Money"];
             accounts: components["schemas"]["DebtAccount"][];
         };
+        Goal: {
+            /**
+             * Format: uuid
+             * @description ID amplop goal
+             */
+            id: string;
+            name: string;
+            target: components["schemas"]["Money"];
+            /** Format: date */
+            target_date?: string;
+            priority: number;
+            /** @description Saldo amplop saat ini. */
+            saved: components["schemas"]["Money"];
+            /** @description Saldo ÷ target sebagai pecahan desimal 0..1, mis. "0.0985". */
+            progress: string;
+        };
+        GoalList: {
+            goals: components["schemas"]["Goal"][];
+        };
+        EngineInstallment: {
+            name: string;
+            /** Format: double */
+            monthly: number;
+            months_left: number;
+        };
+        EngineGoal: {
+            id: string;
+            name: string;
+            /**
+             * Format: double
+             * @description Target dalam nilai hari ini
+             */
+            target: number;
+            target_month?: string;
+            inflation_linked: boolean;
+        };
+        /** @description Sama dengan engine.Input di packages/engine. Persen sebagai pecahan (0.06 = 6%). */
+        EngineInput: {
+            start_month: string;
+            horizon_months: number;
+            /** Format: double */
+            liquid: number;
+            /** Format: double */
+            monthly_saving: number;
+            /** Format: double */
+            monthly_income: number;
+            /** Format: double */
+            annual_return: number;
+            /** Format: double */
+            inflation: number;
+            installments: components["schemas"]["EngineInstallment"][];
+            goals: components["schemas"]["EngineGoal"][];
+            /** @description Selalu kosong di baseline; skenario ditambahkan di browser. */
+            events: Record<string, never>[];
+        };
+        SimulationBaseline: {
+            /** Format: date */
+            as_of: string;
+            input: components["schemas"]["EngineInput"];
+            /** @description Rata-rata semua pendapatan per bulan (periode average_from..average_to). */
+            monthly_income: components["schemas"]["Money"];
+            monthly_expense: components["schemas"]["Money"];
+            monthly_installments: components["schemas"]["Money"];
+            /** Format: date */
+            average_from: string;
+            /** Format: date */
+            average_to: string;
+            goals: components["schemas"]["Goal"][];
+        };
         CashflowNode: {
             id: string;
             /** @enum {string} */
@@ -433,6 +539,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Debts"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSimulationBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationBaseline"];
                 };
             };
             default: components["responses"]["Problem"];

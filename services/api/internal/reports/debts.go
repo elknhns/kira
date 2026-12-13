@@ -76,18 +76,11 @@ func (r *Reports) Debts(ctx context.Context, user uuid.UUID, asOf time.Time) (De
 		d.Accounts = append(d.Accounts, da)
 	}
 
-	thisMonth := time.Date(asOf.Year(), asOf.Month(), 1, 0, 0, 0, 0, time.UTC)
-	flows, err := r.ledger.Flows(ctx, user, thisMonth.AddDate(0, -3, 0), thisMonth.AddDate(0, 0, -1))
+	avg, err := r.Averages(ctx, user, asOf)
 	if err != nil {
 		return Debts{}, err
 	}
-	salary := decimal.Zero
-	for _, f := range flows {
-		if f.Type == ledger.Income && f.Subtype == "salary" && f.Currency == Base {
-			salary = salary.Add(f.Amount)
-		}
-	}
-	d.MonthlyIncome = salary.Div(decimal.NewFromInt(3)).Round(0)
+	d.MonthlyIncome = avg.Salary
 	d.Headroom = d.MonthlyIncome.Mul(warnRatio).Sub(d.MonthlyInstallments).Round(0)
 	if d.MonthlyIncome.IsPositive() {
 		ratio := d.MonthlyInstallments.Div(d.MonthlyIncome).Round(4)

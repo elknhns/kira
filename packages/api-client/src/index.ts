@@ -15,6 +15,10 @@ export type EntryPage = Schemas["EntryPage"];
 export type Debts = Schemas["Debts"];
 export type DebtAccount = Schemas["DebtAccount"];
 export type Cashflow = Schemas["Cashflow"];
+export type Goal = Schemas["Goal"];
+export type SimulationBaseline = Schemas["SimulationBaseline"];
+/** Input engine simulasi: angka float (pengecualian aturan uang), bukan nominal pembukuan. */
+export type EngineInput = Schemas["EngineInput"];
 /** Nominal desimal sebagai string. Jangan diubah ke number. */
 export type Money = Schemas["Money"];
 

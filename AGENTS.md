@@ -8,6 +8,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
   - `market`: kurs. `credit`: limit & cicilan. `reports`: ringkasan baca-saja.
   - `httpapi`: handler tipis + pemetaan error. `platform`: config, DB, transaksi.
   - `db/migrations` (goose), `db/queries/<modul>` (sqlc → `internal/<modul>/store`).
+- `packages/engine/`: engine simulasi Go murni (kartu di `doc.go`); `cmd/wasm` → `apps/web/public/engine/engine.wasm` (di-commit). Di web: `apps/web/lib/engine` (worker + `useProjection`).
 - `packages/api-spec/openapi.yaml`: kontrak API, sumber kebenaran Go & TS.
 - `packages/api-client`: client TS hasil generate.
 - `apps/web`: Next.js (App Router) + next-intl (`/id`, `/en`).
@@ -15,6 +16,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 ## Perintah
 - `task --list`: semua perintah.
 - `task gen`: setelah mengubah SQL atau `openapi.yaml`.
+- `task engine:build`: setelah mengubah `packages/engine`; commit `engine.wasm` + `wasm_exec.js`. `task test:engine`: test Go + paritas WASM (`go test -update` bila golden memang berubah).
 - `task test:api -- ./internal/ledger/...`: test satu modul Go (butuh Postgres di :5433).
 - `task db:reset`: database lokal dari nol + seed persona Raka.
 - `task check`: semua yang dicek CI.

@@ -18,8 +18,10 @@
     "@visx/sankey": "4.0.0",
     "@visx/scale": "4.0.0",
     "@visx/shape": "4.0.0",
+    "comlink": "^4.4.2",
     "next": "16.5.1",
     "next-intl": "^4.17.2",
+    "nuqs": "^2.10.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1"

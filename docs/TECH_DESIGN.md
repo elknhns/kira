@@ -164,9 +164,11 @@ market · aiquota · profile(→market) · ledger(→market)
         ↑
 budget(→ledger) · credit(→ledger)
         ↑
-goals(→ledger, budget) · sim(→ledger, credit, goals, engine)
+goals(→ledger, budget)
         ↑
 reports(→ledger, budget, goals, credit, market)
+        ↑
+sim(→reports, credit, goals; engine via JSON)
         ↑
 httpapi(→ semua)          platform: boleh dipakai siapa saja
 ```
@@ -695,6 +697,7 @@ CREATE TABLE api.idempotency_keys (
 | `POST /v1/entries/{id}/reverse` | Jurnal balik |
 | `POST /v1/fx/convert` | Helper konversi IDR↔USD (membuat jurnal `fx_conversion`) |
 | `GET /v1/debts` | Utang + sisa limit + cicilan + **rasio cicilan** |
+| `GET /v1/goals` | Tujuan (amplop goal) + target, saldo, progres; urut prioritas |
 | `GET /v1/reports/net-worth?months=` | Kekayaan bersih hari ini + seri akhir bulan (IDR, kurs per tanggal) |
 | `GET /v1/reports/cashflow?month=` | Node & link untuk Sankey |
 | `GET /v1/reports/health` | Cek kesehatan keuangan (dana darurat, rasio cicilan, rasio tabungan, pemakaian limit, progres tujuan) |
@@ -741,6 +744,8 @@ type Result struct {
 func Project(in Input) Result
 func MonteCarlo(in Input, paths int, seed uint64) MCResult // persentil 10/50/90 + peluang tiap tujuan
 ```
+
+> **Implementasi (minggu 3):** field Input yang sebenarnya ada di `packages/engine/project.go` (tambahan: `monthly_income` untuk rasio cicilan KPR; event `kpr` bisa tanpa bulan = dibeli begitu uang muka terkumpul tanpa mengganggu `reserve_goal`). Tujuan bersifat kumulatif sesuai urutan prioritas. WASM membaca input dari objek JS dan menulis hasil dengan `Result.AppendJSON` (tanpa `encoding/json`, lihat ADR 0004). `sim` menyiapkan baseline (`GET /v1/simulation/baseline`) dan memanggil `reports` untuk dana likuid & rata-rata 3 bulan; `sim` belum meng-import engine (lihat ADR 0004, konsekuensi).
 
 **Antarmuka WASM** (`cmd/wasm`): mengekspor `project(json) → json` dan `monteCarlo(json) → json` ke JS. Di browser:
 
@@ -1043,7 +1048,7 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 1. Ledger double-entry append-only + invarian di database.
 2. Amplop virtual sebagai buku kedua + invarian lintas buku.
 3. Batas desimal vs float.
-4. Engine Go → WASM (TinyGo vs Go standar, ukuran terukur).
+4. Engine Go → WASM (TinyGo vs Go standar, ukuran terukur). **Ditulis:** `docs/adr/0004-engine-wasm.md` (Go standar tanpa `encoding/json` di WASM, 468 KB brotli).
 4b. Component primitives: shadcn/Radix sebagai fondasi + React Aria untuk input nominal & tanggal (dibanding MUI, Ant Design, Mantine, Headless UI, Ark UI, Base UI).
 5. Arsitektur AI: tool, bukan hitungan LLM; batasan "bukan nasihat investasi".
 6. Lokasi tiap jenis state di frontend.

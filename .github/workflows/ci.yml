@@ -42,6 +42,38 @@ jobs:
         run: go run github.com/pressly/goose/v3/cmd/goose@v3.26.0 -dir db/migrations postgres "$TEST_DATABASE_URL" up
       - run: go test -race ./...
 
+  engine:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/engine/go.mod # memakai baris toolchain: WASM harus byte-identik
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./... && GOOS=js GOARCH=wasm go vet ./...
+      - name: Batas import (engine tanpa I/O)
+        run: |
+          imports=$(go list -f '{{join .Imports "\n"}}' . ; GOOS=js GOARCH=wasm go list -f '{{join .Imports "\n"}}' .)
+          if echo "$imports" | grep -qE '^(net|os|database/sql|github.com/shopspring/decimal)(/|$)'; then
+            echo "packages/engine tidak boleh import net/*, os, database/sql, atau decimal"; exit 1
+          fi
+      - run: go test -race ./...
+      - name: WASM yang di-commit sesuai sumber
+        run: |
+          GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w -buildid=" -o ../../apps/web/public/engine/engine.wasm ./cmd/wasm
+          cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" ../../apps/web/lib/engine/wasm_exec.js
+          git diff --exit-code -- ../../apps/web/public/engine ../../apps/web/lib/engine/wasm_exec.js
+      - name: Paritas WASM vs Go native
+        run: node scripts/parity.mjs
+
   web:
     runs-on: ubuntu-latest
     steps:

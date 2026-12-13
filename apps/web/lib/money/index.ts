@@ -27,13 +27,13 @@ export function formatMoney(amount: string, currency: Currency, locale: AppLocal
  * Nominal ringkas untuk sumbu grafik dan ringkasan: "Rp 186,4 jt" (id) / "Rp 186.4M" (en).
  * Menerima string desimal; nilai tick dari skala grafik juga boleh (sudah berupa angka plot).
  */
-export function formatMoneyCompact(amount: string | number, locale: AppLocale, currency: Currency = "IDR"): string {
+export function formatMoneyCompact(amount: string | number, locale: AppLocale, currency: Currency = "IDR", maxDigits = 1): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale], {
     style: "currency",
     currency,
     currencyDisplay: currency === "IDR" ? "narrowSymbol" : "symbol",
     notation: "compact",
-    maximumFractionDigits: 1,
+    maximumFractionDigits: maxDigits,
   }).format(amount as Formattable);
 }
 

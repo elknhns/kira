@@ -461,6 +461,20 @@ func run(ctx context.Context) error {
 		}
 	}
 
+	// Tujuan, urut prioritas: DP rumah baru dianggap siap kalau dana darurat tetap utuh.
+	for i, g := range []struct {
+		envelope, target string
+		date             *time.Time
+	}{
+		{"Dana darurat", "60000000", ptr(day(2027, 6, 30))},
+		{"DP rumah", "250000000", ptr(day(2030, 12, 31))},
+		{"Nikah", "150000000", ptr(day(2029, 6, 30))},
+	} {
+		if err := a.Goals.Set(ctx, user, envIDs[g.envelope], d(g.target), g.date, int16(i+1)); err != nil {
+			return err
+		}
+	}
+
 	// Cek akhir: saldo hari ini harus sama persis dengan target.
 	accs, err := L.Accounts(ctx, user, ledger.Asset, ledger.Liability)
 	if err != nil {
@@ -481,3 +495,5 @@ func run(ctx context.Context) error {
 		len(p.steps), nw.Assets.StringFixed(0), nw.Liabilities.StringFixed(0), nw.Net.StringFixed(0), nw.Liquid.StringFixed(0))
 	return nil
 }
+
+func ptr[T any](v T) *T { return &v }

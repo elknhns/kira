@@ -263,6 +263,40 @@ type Debts struct {
 	Zone  *Zone `json:"zone,omitempty"`
 }
 
+// EngineGoal defines model for EngineGoal.
+type EngineGoal struct {
+	Id              string `json:"id"`
+	InflationLinked bool   `json:"inflation_linked"`
+	Name            string `json:"name"`
+
+	// Target Target dalam nilai hari ini
+	Target      float64 `json:"target"`
+	TargetMonth *string `json:"target_month,omitempty"`
+}
+
+// EngineInput Sama dengan engine.Input di packages/engine. Persen sebagai pecahan (0.06 = 6%).
+type EngineInput struct {
+	AnnualReturn float64 `json:"annual_return"`
+
+	// Events Selalu kosong di baseline; skenario ditambahkan di browser.
+	Events        []map[string]any    `json:"events"`
+	Goals         []EngineGoal        `json:"goals"`
+	HorizonMonths int                 `json:"horizon_months"`
+	Inflation     float64             `json:"inflation"`
+	Installments  []EngineInstallment `json:"installments"`
+	Liquid        float64             `json:"liquid"`
+	MonthlyIncome float64             `json:"monthly_income"`
+	MonthlySaving float64             `json:"monthly_saving"`
+	StartMonth    string              `json:"start_month"`
+}
+
+// EngineInstallment defines model for EngineInstallment.
+type EngineInstallment struct {
+	Monthly    float64 `json:"monthly"`
+	MonthsLeft int     `json:"months_left"`
+	Name       string  `json:"name"`
+}
+
 // Entry defines model for Entry.
 type Entry struct {
 	Date        openapi_types.Date `json:"date"`
@@ -310,6 +344,31 @@ type FxRate struct {
 	// Rate Example: 16250.0000000000
 	Rate     string             `json:"rate"`
 	RateDate openapi_types.Date `json:"rate_date"`
+}
+
+// Goal defines model for Goal.
+type Goal struct {
+	// Id ID amplop goal
+	Id       openapi_types.UUID `json:"id"`
+	Name     string             `json:"name"`
+	Priority int                `json:"priority"`
+
+	// Progress Saldo ÷ target sebagai pecahan desimal 0..1, mis. "0.0985".
+	Progress string `json:"progress"`
+
+	// Saved Saldo amplop saat ini.
+	Saved Money `json:"saved"`
+
+	// Target Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Target     Money               `json:"target"`
+	TargetDate *openapi_types.Date `json:"target_date,omitempty"`
+}
+
+// GoalList defines model for GoalList.
+type GoalList struct {
+	Goals []Goal `json:"goals"`
 }
 
 // Health defines model for Health.
@@ -410,6 +469,30 @@ type Problem struct {
 
 	// Type Example: about:blank
 	Type string `json:"type"`
+}
+
+// SimulationBaseline defines model for SimulationBaseline.
+type SimulationBaseline struct {
+	AsOf        openapi_types.Date `json:"as_of"`
+	AverageFrom openapi_types.Date `json:"average_from"`
+	AverageTo   openapi_types.Date `json:"average_to"`
+	Goals       []Goal             `json:"goals"`
+
+	// Input Sama dengan engine.Input di packages/engine. Persen sebagai pecahan (0.06 = 6%).
+	Input EngineInput `json:"input"`
+
+	// MonthlyExpense Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	MonthlyExpense Money `json:"monthly_expense"`
+
+	// MonthlyIncome Rata-rata semua pendapatan per bulan (periode average_from..average_to).
+	MonthlyIncome Money `json:"monthly_income"`
+
+	// MonthlyInstallments Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	MonthlyInstallments Money `json:"monthly_installments"`
 }
 
 // Zone defines model for Zone.

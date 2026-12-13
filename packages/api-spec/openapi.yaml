@@ -74,6 +74,32 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Debts" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/goals:
+    get:
+      operationId: listGoals
+      summary: Tujuan keuangan (amplop goal) dengan target dan saldo, urut prioritas
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoalList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/simulation/baseline:
+    get:
+      operationId: getSimulationBaseline
+      summary: Input engine simulasi dari data nyata (dijalankan di browser lewat WASM)
+      description: >-
+        Pengecualian aturan uang-sebagai-string: `input` adalah masukan engine simulasi
+        (float, dibulatkan ke rupiah), bukan angka pembukuan. Angka asal untuk ditampilkan
+        ada di field Money di luar `input`.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SimulationBaseline" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/reports/net-worth:
     get:
       operationId: getNetWorth
@@ -293,6 +319,82 @@ components:
         accounts:
           type: array
           items: { $ref: "#/components/schemas/DebtAccount" }
+    Goal:
+      type: object
+      required: [id, name, target, priority, saved, progress]
+      properties:
+        id: { type: string, format: uuid, description: ID amplop goal }
+        name: { type: string }
+        target: { $ref: "#/components/schemas/Money" }
+        target_date: { type: string, format: date }
+        priority: { type: integer }
+        saved:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Saldo amplop saat ini.
+        progress:
+          type: string
+          description: Saldo ÷ target sebagai pecahan desimal 0..1, mis. "0.0985".
+    GoalList:
+      type: object
+      required: [goals]
+      properties:
+        goals:
+          type: array
+          items: { $ref: "#/components/schemas/Goal" }
+    EngineInstallment:
+      type: object
+      required: [name, monthly, months_left]
+      properties:
+        name: { type: string }
+        monthly: { type: number, format: double }
+        months_left: { type: integer }
+    EngineGoal:
+      type: object
+      required: [id, name, target, inflation_linked]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        target: { type: number, format: double, description: Target dalam nilai hari ini }
+        target_month: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
+        inflation_linked: { type: boolean }
+    EngineInput:
+      type: object
+      description: Sama dengan engine.Input di packages/engine. Persen sebagai pecahan (0.06 = 6%).
+      required: [start_month, horizon_months, liquid, monthly_saving, monthly_income, annual_return, inflation, installments, goals, events]
+      properties:
+        start_month: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
+        horizon_months: { type: integer }
+        liquid: { type: number, format: double }
+        monthly_saving: { type: number, format: double }
+        monthly_income: { type: number, format: double }
+        annual_return: { type: number, format: double }
+        inflation: { type: number, format: double }
+        installments:
+          type: array
+          items: { $ref: "#/components/schemas/EngineInstallment" }
+        goals:
+          type: array
+          items: { $ref: "#/components/schemas/EngineGoal" }
+        events:
+          type: array
+          description: Selalu kosong di baseline; skenario ditambahkan di browser.
+          items: { type: object }
+    SimulationBaseline:
+      type: object
+      required: [as_of, input, monthly_income, monthly_expense, monthly_installments, average_from, average_to, goals]
+      properties:
+        as_of: { type: string, format: date }
+        input: { $ref: "#/components/schemas/EngineInput" }
+        monthly_income:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Rata-rata semua pendapatan per bulan (periode average_from..average_to).
+        monthly_expense: { $ref: "#/components/schemas/Money" }
+        monthly_installments: { $ref: "#/components/schemas/Money" }
+        average_from: { type: string, format: date }
+        average_to: { type: string, format: date }
+        goals:
+          type: array
+          items: { $ref: "#/components/schemas/Goal" }
     CashflowNode:
       type: object
       required: [id, kind]

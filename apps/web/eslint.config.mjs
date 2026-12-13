@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Disalin dari toolchain Go (task engine:build), bukan kode kita.
+    "lib/engine/wasm_exec.js",
   ]),
 ]);
 
