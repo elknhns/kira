@@ -3,7 +3,11 @@ import { createKiraClient } from "@kira/api-client";
 
 // Satu-satunya jalan ke Go API dari server Next.js.
 // Nanti: menyisipkan JWT user dari Better Auth.
-export const api = createKiraClient(process.env.API_BASE_URL ?? "http://localhost:8080");
+// URL dibaca saat request: di Vercel, API_BASE_URL berasal dari service binding
+// yang hanya ada saat runtime, bukan saat build.
+export function api() {
+  return createKiraClient(process.env.API_BASE_URL ?? "http://localhost:8080");
+}
 
 export class ApiError extends Error {
   constructor(public code: string, public status: number) {

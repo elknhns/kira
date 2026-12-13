@@ -28,6 +28,9 @@ func LoadConfig() (Config, error) {
 	if cfg.DatabaseURL == "" {
 		return cfg, errors.New("DATABASE_URL wajib diisi")
 	}
+	if cfg.Addr == "" && os.Getenv("PORT") != "" {
+		cfg.Addr = ":" + os.Getenv("PORT") // Vercel memberi port lewat PORT
+	}
 	if cfg.Addr == "" {
 		cfg.Addr = ":8080"
 	}

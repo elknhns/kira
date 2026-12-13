@@ -48,8 +48,8 @@ async function Accounts({ locale }: { locale: Locale }) {
   let netWorth;
   try {
     [{ accounts }, netWorth] = await Promise.all([
-      unwrap(api.GET("/v1/accounts")),
-      unwrap(api.GET("/v1/reports/net-worth")),
+      unwrap(api().GET("/v1/accounts")),
+      unwrap(api().GET("/v1/reports/net-worth")),
     ]);
   } catch {
     return (
