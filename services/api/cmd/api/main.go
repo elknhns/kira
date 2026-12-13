@@ -1,0 +1,34 @@
+// Command api menjalankan Kira API sebagai server HTTP biasa (lokal atau container).
+package main
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"os"
+	"time"
+
+	"kira/services/api/internal/app"
+	"kira/services/api/internal/platform"
+)
+
+func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	cfg, err := platform.LoadConfig()
+	if err != nil {
+		slog.Error("konfigurasi", "err", err)
+		os.Exit(1)
+	}
+	a, err := app.New(context.Background(), cfg)
+	if err != nil {
+		slog.Error("start", "err", err)
+		os.Exit(1)
+	}
+	defer a.DB.Close()
+	slog.Info("Kira API jalan", "addr", cfg.Addr)
+	srv := &http.Server{Addr: cfg.Addr, Handler: a.Handler, ReadHeaderTimeout: 5 * time.Second}
+	if err := srv.ListenAndServe(); err != nil {
+		slog.Error("server berhenti", "err", err)
+		os.Exit(1)
+	}
+}

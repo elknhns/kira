@@ -1,0 +1,133 @@
+openapi: 3.0.3
+info:
+  title: Kira API
+  version: 0.1.0
+  description: |
+    Kontrak API Kira (sumber kebenaran untuk Go dan TypeScript).
+    Nominal selalu string desimal + kode mata uang; tidak pernah number.
+    Error memakai RFC 9457 (application/problem+json) dengan `code` yang stabil.
+servers:
+  - url: /
+paths:
+  /healthz:
+    get:
+      operationId: healthz
+      summary: Cek API dan database hidup
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /v1/accounts:
+    get:
+      operationId: listAccounts
+      summary: Daftar akun beserta saldo natural (aset dan utang positif)
+      parameters:
+        - name: type
+          in: query
+          description: Filter tipe akun, dipisah koma. Default asset,liability.
+          schema: { type: string, example: "asset,liability" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/reports/net-worth:
+    get:
+      operationId: getNetWorth
+      summary: Kekayaan bersih saat ini dalam IDR
+      description: Minggu 2 menambah seri bulanan (`points`) untuk grafik.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetWorth" }
+        default: { $ref: "#/components/responses/Problem" }
+components:
+  responses:
+    Problem:
+      description: Error (RFC 9457)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Money:
+      type: string
+      description: Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+      pattern: '^-?\d+(\.\d{1,4})?$'
+      example: "18345678.0000"
+    Currency:
+      type: string
+      enum: [IDR, USD]
+    AccountType:
+      type: string
+      enum: [asset, liability, income, expense, equity]
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, example: ok }
+    CreditTerms:
+      type: object
+      required: [limit, available]
+      properties:
+        limit: { $ref: "#/components/schemas/Money" }
+        available: { $ref: "#/components/schemas/Money" }
+        statement_day: { type: integer, minimum: 1, maximum: 31 }
+        due_day: { type: integer, minimum: 1, maximum: 31 }
+    Account:
+      type: object
+      required: [id, name, type, subtype, currency, on_budget, balance]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/AccountType" }
+        subtype: { type: string, example: bank }
+        currency: { $ref: "#/components/schemas/Currency" }
+        on_budget: { type: boolean }
+        balance: { $ref: "#/components/schemas/Money" }
+        credit: { $ref: "#/components/schemas/CreditTerms" }
+    AccountList:
+      type: object
+      required: [accounts]
+      properties:
+        accounts:
+          type: array
+          items: { $ref: "#/components/schemas/Account" }
+    FxRate:
+      type: object
+      required: [base, quote, rate, rate_date]
+      properties:
+        base: { $ref: "#/components/schemas/Currency" }
+        quote: { $ref: "#/components/schemas/Currency" }
+        rate: { type: string, example: "16250.0000000000" }
+        rate_date: { type: string, format: date }
+    NetWorth:
+      type: object
+      required: [as_of, currency, assets, liabilities, net_worth, liquid, rates]
+      properties:
+        as_of: { type: string, format: date }
+        currency: { $ref: "#/components/schemas/Currency" }
+        assets: { $ref: "#/components/schemas/Money" }
+        liabilities: { $ref: "#/components/schemas/Money" }
+        net_worth: { $ref: "#/components/schemas/Money" }
+        liquid:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Aset yang bisa dicairkan cepat (bank, e-wallet, reksa dana pasar uang).
+        rates:
+          type: array
+          description: Kurs yang dipakai untuk konversi ke IDR.
+          items: { $ref: "#/components/schemas/FxRate" }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, example: about:blank }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string, example: ENTRY_UNBALANCED }

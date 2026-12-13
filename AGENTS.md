@@ -1,0 +1,27 @@
+# Kira: peta repo untuk agen AI dan kontributor
+
+Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `docs/TECH_DESIGN.md` (TD), rencana: `docs/PLAN.md`.
+
+## Struktur
+- `services/api/`: Go API (chi). Satu folder di `internal/` = satu modul dengan kartu di `doc.go` atau komentar package. Baca kartunya dulu, bukan seluruh isi modul.
+  - `ledger`: satu-satunya penulis buku jurnal & buku amplop.
+  - `market`: kurs. `credit`: limit & cicilan. `reports`: ringkasan baca-saja.
+  - `httpapi`: handler tipis + pemetaan error. `platform`: config, DB, transaksi.
+  - `db/migrations` (goose), `db/queries/<modul>` (sqlc → `internal/<modul>/store`).
+- `packages/api-spec/openapi.yaml`: kontrak API, sumber kebenaran Go & TS.
+- `packages/api-client`: client TS hasil generate.
+- `apps/web`: Next.js (App Router) + next-intl (`/id`, `/en`).
+
+## Perintah
+- `task --list`: semua perintah.
+- `task gen`: setelah mengubah SQL atau `openapi.yaml`.
+- `task test:api -- ./internal/ledger/...`: test satu modul Go (butuh Postgres di :5433).
+- `task db:reset`: database lokal dari nol + seed persona Raka.
+- `task check`: semua yang dicek CI.
+
+## Aturan yang tidak boleh dilanggar
+- Uang: `decimal.Decimal` di Go, string di JSON & TS. Tidak pernah `float64`/`Number()` (kecuali engine simulasi).
+- Ledger append-only; koreksi lewat jurnal balik. Invarian dijaga database (lihat `00001_init.sql`).
+- Modul hanya membaca schema modul lain lewat antarmuka Go atau view `v_*`.
+- Kode generated (`store/`, `api.gen.go`) tidak diedit manual.
+- Identifier dalam bahasa Inggris; teks UI lewat i18n.

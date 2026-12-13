@@ -1,0 +1,38 @@
+{
+  "Meta": {
+    "title": "Kira · Asisten Keuangan",
+    "description": "Catat aset, utang, dan amplop anggaran, lalu simulasikan masa depan keuanganmu."
+  },
+  "Header": {
+    "tagline": "Asisten Keuangan",
+    "demo": "Mode demo · hanya baca",
+    "switchLanguage": "English",
+    "switchLanguageLabel": "Ganti bahasa ke English"
+  },
+  "Home": {
+    "greeting": "Selamat pagi,",
+    "name": "Raka",
+    "netWorth": "Kekayaan bersih",
+    "assets": "Aset",
+    "debts": "Utang",
+    "liquid": "Dana likuid",
+    "rateNote": "Kurs USD/IDR {rate} per {date}",
+    "assetsTitle": "Aset",
+    "debtsTitle": "Utang",
+    "onBudget": "Masuk anggaran",
+    "available": "Sisa limit {available} dari {limit}",
+    "loadError": "Data akun belum bisa dimuat. Coba muat ulang sebentar lagi.",
+    "disclaimer": "Kira adalah alat simulasi dan edukasi, bukan nasihat investasi."
+  },
+  "Subtype": {
+    "bank": "Rekening bank",
+    "ewallet": "E-wallet",
+    "money_market_fund": "Reksa dana pasar uang",
+    "gold": "Emas",
+    "jht": "JHT BPJS · tidak likuid",
+    "credit_card": "Kartu kredit",
+    "paylater": "Paylater",
+    "kta": "KTA",
+    "other": "Lainnya"
+  }
+}

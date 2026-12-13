@@ -1,0 +1,70 @@
+// Package platform berisi infrastruktur bersama yang sengaja dangkal:
+// konfigurasi, koneksi database, dan helper transaksi. Tidak ada aturan domain di sini.
+package platform
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/google/uuid"
+	pgxdecimal "github.com/jackc/pgx-shopspring-decimal"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// Config dibaca dari environment variable (lihat .env.example di root repo).
+type Config struct {
+	DatabaseURL string
+	Addr        string
+	// DemoUserID adalah user persona Raka. Selama login belum ada,
+	// semua request dilayani sebagai user ini (read-only).
+	DemoUserID uuid.UUID
+}
+
+func LoadConfig() (Config, error) {
+	cfg := Config{DatabaseURL: os.Getenv("DATABASE_URL"), Addr: os.Getenv("ADDR")}
+	if cfg.DatabaseURL == "" {
+		return cfg, errors.New("DATABASE_URL wajib diisi")
+	}
+	if cfg.Addr == "" {
+		cfg.Addr = ":8080"
+	}
+	id, err := uuid.Parse(os.Getenv("DEMO_USER_ID"))
+	if err != nil {
+		return cfg, fmt.Errorf("DEMO_USER_ID tidak valid: %w", err)
+	}
+	cfg.DemoUserID = id
+	return cfg, nil
+}
+
+// Connect membuka pool pgx kecil (cocok untuk serverless + endpoint pooled Neon)
+// dan mendaftarkan codec numeric ↔ decimal.Decimal.
+func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
+	pc, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, err
+	}
+	pc.MaxConns = 4
+	pc.AfterConnect = func(_ context.Context, c *pgx.Conn) error {
+		pgxdecimal.Register(c.TypeMap())
+		return nil
+	}
+	return pgxpool.NewWithConfig(ctx, pc)
+}
+
+// InTx menjalankan fn dalam satu transaksi. Commit kalau fn sukses, rollback kalau gagal.
+// Constraint trigger yang DEFERRED (invarian ledger) dicek saat commit, jadi errornya
+// bisa muncul dari sini.
+func InTx(ctx context.Context, db *pgxpool.Pool, fn func(pgx.Tx) error) error {
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op setelah commit
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

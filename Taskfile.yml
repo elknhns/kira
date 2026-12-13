@@ -1,0 +1,64 @@
+# Perintah lintas bahasa. Jalankan `task --list` untuk melihat semuanya.
+version: "3"
+
+dotenv: [".env"]
+
+vars:
+  MIGRATIONS: services/api/db/migrations
+  TEST_DB: postgres://kira:kira@localhost:5433/kira_test?sslmode=disable
+
+tasks:
+  gen:
+    desc: Generate kode dari SQL (sqlc) dan OpenAPI (Go + TS)
+    cmds:
+      - cd services/api && sqlc generate
+      - cd services/api && go tool oapi-codegen -config internal/httpapi/oapi.yaml ../../packages/api-spec/openapi.yaml
+      - pnpm --filter @kira/api-client gen
+
+  db:migrate:
+    desc: Jalankan migrasi ke DATABASE_URL
+    cmds:
+      - 'goose -dir {{.MIGRATIONS}} postgres "$DATABASE_URL" up'
+
+  db:reset:
+    desc: Kosongkan database lokal, migrasi ulang, lalu seed Raka
+    cmds:
+      - goose -dir {{.MIGRATIONS}} postgres "$DATABASE_URL" reset
+      - task: db:migrate
+      - task: seed
+
+  seed:
+    desc: Isi data persona Raka untuk user demo
+    dir: services/api
+    cmds:
+      - 'go run ./cmd/seed'
+
+  dev:api:
+    desc: Jalankan Go API di :8080
+    dir: services/api
+    cmds:
+      - 'go run ./cmd/api'
+
+  dev:web:
+    desc: Jalankan Next.js di :3000
+    cmds:
+      - 'pnpm --filter web dev'
+
+  test:api:
+    desc: Test Go (butuh Postgres; database test dimigrasi otomatis)
+    cmds:
+      - goose -dir {{.MIGRATIONS}} postgres "{{.TEST_DB}}" up
+      - cd services/api && TEST_DATABASE_URL="{{.TEST_DB}}" go test ./... {{.CLI_ARGS}}
+
+  test:web:
+    desc: Test frontend
+    cmds:
+      - 'pnpm --filter web test {{.CLI_ARGS}}'
+
+  check:
+    desc: Semua pengecekan yang dijalankan CI
+    cmds:
+      - cd services/api && gofmt -l . | (! grep .) && go vet ./...
+      - task: test:api
+      - pnpm -r lint
+      - pnpm -r typecheck

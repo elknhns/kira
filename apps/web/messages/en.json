@@ -1,0 +1,38 @@
+{
+  "Meta": {
+    "title": "Kira · Personal Finance Assistant",
+    "description": "Track assets, debts and budget envelopes, then simulate your financial future."
+  },
+  "Header": {
+    "tagline": "Finance Assistant",
+    "demo": "Demo mode · read-only",
+    "switchLanguage": "Bahasa Indonesia",
+    "switchLanguageLabel": "Switch language to Bahasa Indonesia"
+  },
+  "Home": {
+    "greeting": "Good morning,",
+    "name": "Raka",
+    "netWorth": "Net worth",
+    "assets": "Assets",
+    "debts": "Debts",
+    "liquid": "Liquid funds",
+    "rateNote": "USD/IDR rate {rate} as of {date}",
+    "assetsTitle": "Assets",
+    "debtsTitle": "Debts",
+    "onBudget": "On budget",
+    "available": "{available} available of {limit}",
+    "loadError": "Accounts could not be loaded. Please try again shortly.",
+    "disclaimer": "Kira is a simulation and education tool, not investment advice."
+  },
+  "Subtype": {
+    "bank": "Bank account",
+    "ewallet": "E-wallet",
+    "money_market_fund": "Money market fund",
+    "gold": "Gold",
+    "jht": "BPJS retirement savings · illiquid",
+    "credit_card": "Credit card",
+    "paylater": "Buy now, pay later",
+    "kta": "Unsecured personal loan",
+    "other": "Other"
+  }
+}

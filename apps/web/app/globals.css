@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+/* Design token Kira (TD §11). Dark mode (minggu 7) cukup memetakan ulang variabel ini. */
+:root {
+  --kira-bg: #f3f5f4;
+  --kira-surface: #ffffff;
+  --kira-text: #10201c;
+  --kira-text-muted: #55635f;
+  --kira-primary: #0f766e;
+  --kira-hero: #0f3d38;
+  --kira-mint: #5eead4;
+  --kira-border: #e3e9e7;
+  --kira-warn-bg: #fef3c7;
+  --kira-warn-fg: #92400e;
+  --kira-danger: #b91c1c;
+}
+
+@theme inline {
+  --color-bg: var(--kira-bg);
+  --color-surface: var(--kira-surface);
+  --color-text: var(--kira-text);
+  --color-muted: var(--kira-text-muted);
+  --color-primary: var(--kira-primary);
+  --color-hero: var(--kira-hero);
+  --color-mint: var(--kira-mint);
+  --color-line: var(--kira-border);
+  --color-warn-bg: var(--kira-warn-bg);
+  --color-warn-fg: var(--kira-warn-fg);
+  --color-danger: var(--kira-danger);
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --radius-card: 16px;
+  --radius-hero: 20px;
+}
+
+body {
+  background: var(--kira-bg);
+  color: var(--kira-text);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,23 @@
+// Package ledger adalah satu-satunya penulis kedua buku Kira: buku jurnal
+// (double-entry, per mata uang) dan buku alokasi amplop (IDR). Modul lain
+// tidak boleh menulis ke schema `ledger`.
+//
+// Antarmuka publik:
+//   - CreateAccount, Accounts: daftar akun beserta saldonya.
+//   - Post: catat satu jurnal. Kalau jurnal menyentuh akun on-budget, cerminnya
+//     di buku amplop ikut ditulis dalam transaksi yang sama.
+//   - CreateEnvelope, Envelopes, Move: amplop dan perpindahan dana antar amplop.
+//
+// Invarian (ditegakkan oleh database, lihat db/migrations/00001_init.sql):
+//  1. Setiap jurnal seimbang per mata uang (ErrUnbalanced).
+//  2. Setiap entri alokasi berjumlah nol.
+//  3. Σ amplop (kecuali pool) = −pool = Σ saldo akun on-budget.
+//  4. Append-only: koreksi lewat jurnal balik, tidak pernah UPDATE/DELETE.
+//
+// Konvensi tanda: posting + = debit, − = kredit. Accounts mengembalikan saldo
+// "natural": aset positif, utang positif (jumlah yang masih harus dibayar).
+//
+// Dilarang: float64 untuk nominal; error Postgres mentah keluar dari modul.
+//
+// Test: task test:api -- ./internal/ledger/... (butuh TEST_DATABASE_URL)
+package ledger

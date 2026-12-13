@@ -1,0 +1,176 @@
+// Package httpapi adalah pintu HTTP: tipis, tanpa logika bisnis.
+// Tugasnya: decode request → panggil modul → encode respons, dan memetakan
+// error domain ke RFC 9457 problem+json.
+//
+// Kontrak: packages/api-spec/openapi.yaml. Tipe di api.gen.go di-generate
+// dari situ (`task gen`); jangan diedit manual.
+//
+// Auth: selama login belum ada, semua request dilayani sebagai user demo
+// (Config.DemoUserID). Verifikasi JWT via JWKS menggantikan currentUser nanti.
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"kira/services/api/internal/credit"
+	"kira/services/api/internal/ledger"
+	"kira/services/api/internal/market"
+	"kira/services/api/internal/reports"
+)
+
+type Deps struct {
+	DB         *pgxpool.Pool
+	Ledger     *ledger.Ledger
+	Credit     *credit.Credit
+	Reports    *reports.Reports
+	DemoUserID uuid.UUID
+	Now        func() time.Time
+}
+
+type server struct{ Deps }
+
+type ctxKey struct{}
+
+// Router mengembalikan http.Handler standar, jadi bisa dipasang di Vercel Function maupun container.
+func Router(d Deps) http.Handler {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	s := &server{d}
+	r := chi.NewRouter()
+	r.Use(middleware.RequestID, middleware.Recoverer, s.currentUser)
+	r.Get("/healthz", s.healthz)
+	r.Route("/v1", func(r chi.Router) {
+		r.Get("/accounts", s.listAccounts)
+		r.Get("/reports/net-worth", s.netWorth)
+	})
+	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Endpoint tidak ditemukan", "")
+	})
+	return r
+}
+
+func (s *server) currentUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, s.DemoUserID)))
+	})
+}
+
+func userFrom(r *http.Request) uuid.UUID { return r.Context().Value(ctxKey{}).(uuid.UUID) }
+
+func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
+	if err := s.DB.Ping(r.Context()); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, Health{Status: "ok"})
+}
+
+func (s *server) listAccounts(w http.ResponseWriter, r *http.Request) {
+	types := []ledger.AccountType{ledger.Asset, ledger.Liability}
+	if q := r.URL.Query().Get("type"); q != "" {
+		types = types[:0]
+		for _, t := range strings.Split(q, ",") {
+			types = append(types, ledger.AccountType(strings.TrimSpace(t)))
+		}
+	}
+	user := userFrom(r)
+	accs, err := s.Ledger.Accounts(r.Context(), user, types...)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	terms, err := s.Credit.Terms(r.Context(), user)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	out := AccountList{Accounts: make([]Account, 0, len(accs))}
+	for _, a := range accs {
+		acc := Account{
+			Id: a.ID, Name: a.Name, Type: AccountType(a.Type), Subtype: a.Subtype,
+			Currency: Currency(a.Currency), OnBudget: a.OnBudget, Balance: a.Balance.StringFixed(4),
+		}
+		if t, ok := terms[a.ID]; ok {
+			acc.Credit = &CreditTerms{
+				Limit: t.Limit.StringFixed(4), Available: t.Limit.Sub(a.Balance).StringFixed(4),
+				StatementDay: optDay(t.StatementDay), DueDay: optDay(t.DueDay),
+			}
+		}
+		out.Accounts = append(out.Accounts, acc)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *server) netWorth(w http.ResponseWriter, r *http.Request) {
+	today := s.Now().UTC().Truncate(24 * time.Hour)
+	nw, err := s.Reports.NetWorth(r.Context(), userFrom(r), today)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	out := NetWorth{
+		AsOf: openapi_types.Date{Time: nw.AsOf}, Currency: reports.Base,
+		Assets: nw.Assets.StringFixed(4), Liabilities: nw.Liabilities.StringFixed(4),
+		NetWorth: nw.Net.StringFixed(4), Liquid: nw.Liquid.StringFixed(4), Rates: []FxRate{},
+	}
+	for _, rt := range nw.Rates {
+		out.Rates = append(out.Rates, FxRate{Base: Currency(rt.Base), Quote: Currency(rt.Quote), Rate: rt.Rate.String(), RateDate: openapi_types.Date{Time: rt.Date}})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func optDay(d int16) *int {
+	if d == 0 {
+		return nil
+	}
+	v := int(d)
+	return &v
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeProblem(w http.ResponseWriter, status int, code, title, detail string) {
+	p := Problem{Type: "about:blank", Title: title, Status: status, Code: code}
+	if detail != "" {
+		p.Detail = &detail
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(p)
+}
+
+// writeError memetakan error domain ke status HTTP + code yang stabil.
+func writeError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, ledger.ErrUnbalanced):
+		writeProblem(w, http.StatusUnprocessableEntity, "ENTRY_UNBALANCED", "Jurnal tidak seimbang", "")
+	case errors.Is(err, ledger.ErrCurrencyMismatch):
+		writeProblem(w, http.StatusUnprocessableEntity, "CURRENCY_MISMATCH", "Mata uang tidak cocok", "")
+	case errors.Is(err, ledger.ErrNotFound):
+		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan", "")
+	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms):
+		writeProblem(w, http.StatusBadRequest, "INVALID_REQUEST", "Permintaan tidak valid", err.Error())
+	case errors.Is(err, market.ErrRateUnavailable):
+		writeProblem(w, http.StatusServiceUnavailable, "RATE_UNAVAILABLE", "Kurs belum tersedia", "")
+	default:
+		slog.ErrorContext(r.Context(), "request gagal", "err", err, "path", r.URL.Path, "request_id", middleware.GetReqID(r.Context()))
+		writeProblem(w, http.StatusInternalServerError, "INTERNAL", "Terjadi kesalahan", "")
+	}
+}
