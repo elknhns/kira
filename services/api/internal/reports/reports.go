@@ -1,9 +1,10 @@
 // Package reports membuat ringkasan baca-saja untuk UI dan AI. Tidak menulis apa pun.
 //
-// Antarmuka: New, NetWorth.
+// Antarmuka: New, NetWorth, NetWorthSeries, Cashflow, Debts.
 // Aturan: semua nilai dikonversi ke IDR memakai kurs terakhir pada atau sebelum tanggal laporan.
-// Boleh memanggil: ledger, market (dan nanti budget, goals, credit).
-// Minggu 2: seri kekayaan bersih bulanan, Cashflow (Sankey), Health.
+// Rasio cicilan = Σ cicilan aktif per bulan ÷ rata-rata gaji 3 bulan penuh terakhir;
+// zona: < 30% aman, 30–35% waspada, ≥ 35% bahaya (batas yang umum dipakai bank untuk KPR).
+// Boleh memanggil: ledger, market, credit (dan nanti budget, goals).
 package reports
 
 import (
@@ -13,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
+	"kira/services/api/internal/credit"
 	"kira/services/api/internal/ledger"
 	"kira/services/api/internal/market"
 )
@@ -37,9 +39,12 @@ type NetWorth struct {
 type Reports struct {
 	ledger *ledger.Ledger
 	market *market.Market
+	credit *credit.Credit
 }
 
-func New(l *ledger.Ledger, m *market.Market) *Reports { return &Reports{ledger: l, market: m} }
+func New(l *ledger.Ledger, m *market.Market, c *credit.Credit) *Reports {
+	return &Reports{ledger: l, market: m, credit: c}
+}
 
 // NetWorth menghitung aset − utang dalam IDR pada tanggal asOf.
 func (r *Reports) NetWorth(ctx context.Context, user uuid.UUID, asOf time.Time) (NetWorth, error) {

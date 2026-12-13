@@ -35,17 +35,76 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AccountList" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/accounts/{id}:
+    get:
+      operationId: getAccount
+      summary: Satu akun beserta syarat kredit dan cicilan aktifnya
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountDetail" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/entries:
+    get:
+      operationId: listEntries
+      summary: Riwayat jurnal, terbaru dulu (cursor pagination)
+      parameters:
+        - { name: account_id, in: query, schema: { type: string, format: uuid } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntryPage" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/debts:
+    get:
+      operationId: getDebts
+      summary: Utang, sisa limit, cicilan, dan rasio cicilan
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Debts" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/reports/net-worth:
     get:
       operationId: getNetWorth
-      summary: Kekayaan bersih saat ini dalam IDR
-      description: Minggu 2 menambah seri bulanan (`points`) untuk grafik.
+      summary: Kekayaan bersih saat ini dalam IDR, plus seri akhir bulan untuk grafik
+      parameters:
+        - name: months
+          in: query
+          description: Jumlah titik akhir bulan sebelum bulan ini.
+          schema: { type: integer, minimum: 1, maximum: 36, default: 12 }
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { $ref: "#/components/schemas/NetWorth" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/reports/cashflow:
+    get:
+      operationId: getCashflow
+      summary: Arus pemasukan → pengeluaran satu bulan (node & link untuk Sankey)
+      parameters:
+        - name: month
+          in: query
+          description: Bulan dalam format YYYY-MM. Default bulan lalu.
+          schema: { type: string, pattern: '^\d{4}-\d{2}$', example: "2026-11" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cashflow" }
         default: { $ref: "#/components/responses/Problem" }
 components:
   responses:
@@ -79,6 +138,12 @@ components:
         available: { $ref: "#/components/schemas/Money" }
         statement_day: { type: integer, minimum: 1, maximum: 31 }
         due_day: { type: integer, minimum: 1, maximum: 31 }
+        monthly_rate:
+          type: string
+          description: Bunga per bulan dalam persen, mis. "1.7500".
+        utilization:
+          type: string
+          description: Pemakaian limit sebagai pecahan desimal (saldo ÷ limit), mis. "0.2200".
     Account:
       type: object
       required: [id, name, type, subtype, currency, on_budget, balance]
@@ -108,7 +173,7 @@ components:
         rate_date: { type: string, format: date }
     NetWorth:
       type: object
-      required: [as_of, currency, assets, liabilities, net_worth, liquid, rates]
+      required: [as_of, currency, assets, liabilities, net_worth, liquid, rates, points]
       properties:
         as_of: { type: string, format: date }
         currency: { $ref: "#/components/schemas/Currency" }
@@ -122,6 +187,146 @@ components:
           type: array
           description: Kurs yang dipakai untuk konversi ke IDR.
           items: { $ref: "#/components/schemas/FxRate" }
+        points:
+          type: array
+          description: Titik akhir bulan (lama → baru), ditutup titik hari ini.
+          items: { $ref: "#/components/schemas/NetWorthPoint" }
+    NetWorthPoint:
+      type: object
+      required: [date, assets, liabilities, net_worth]
+      properties:
+        date: { type: string, format: date }
+        assets: { $ref: "#/components/schemas/Money" }
+        liabilities: { $ref: "#/components/schemas/Money" }
+        net_worth: { $ref: "#/components/schemas/Money" }
+    Installment:
+      type: object
+      required: [id, account_id, description, principal, monthly, tenor_months, paid_months, months_left, remaining, start_month]
+      properties:
+        id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        description: { type: string, example: "Laptop 0%" }
+        principal: { $ref: "#/components/schemas/Money" }
+        monthly: { $ref: "#/components/schemas/Money" }
+        tenor_months: { type: integer }
+        paid_months: { type: integer, description: "Termasuk bulan berjalan." }
+        months_left: { type: integer }
+        remaining:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: monthly × months_left
+        start_month: { type: string, format: date }
+    AccountDetail:
+      type: object
+      required: [account, installments]
+      properties:
+        account: { $ref: "#/components/schemas/Account" }
+        installments:
+          type: array
+          items: { $ref: "#/components/schemas/Installment" }
+    EntryKind:
+      type: string
+      enum: [normal, reversal, fx_conversion, valuation, opening]
+    EntryPosting:
+      type: object
+      required: [account_id, account_name, account_type, subtype, currency, amount, natural_amount]
+      properties:
+        account_id: { type: string, format: uuid }
+        account_name: { type: string }
+        account_type: { $ref: "#/components/schemas/AccountType" }
+        subtype: { type: string }
+        currency: { $ref: "#/components/schemas/Currency" }
+        amount:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: "Mentah: + debit, − kredit."
+        natural_amount:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Perubahan saldo natural akun ini (utang bertambah = positif).
+    Entry:
+      type: object
+      required: [id, date, description, kind, postings]
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, format: date }
+        description: { type: string }
+        kind: { $ref: "#/components/schemas/EntryKind" }
+        reverses_id: { type: string, format: uuid, description: "Jurnal yang dibalik oleh jurnal ini." }
+        reversed_by: { type: string, format: uuid, description: "Jurnal balik yang mengoreksi jurnal ini." }
+        postings:
+          type: array
+          items: { $ref: "#/components/schemas/EntryPosting" }
+    EntryPage:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/Entry" }
+        next_cursor: { type: string }
+    Zone:
+      type: string
+      enum: [ok, warn, danger]
+    DebtAccount:
+      type: object
+      required: [account, installments]
+      properties:
+        account: { $ref: "#/components/schemas/Account" }
+        installments:
+          type: array
+          items: { $ref: "#/components/schemas/Installment" }
+    Debts:
+      type: object
+      required: [currency, total, monthly_installments, monthly_income, headroom, accounts]
+      properties:
+        currency: { $ref: "#/components/schemas/Currency" }
+        total: { $ref: "#/components/schemas/Money" }
+        monthly_installments: { $ref: "#/components/schemas/Money" }
+        monthly_income:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Rata-rata gaji 3 bulan penuh terakhir.
+        installment_ratio:
+          type: string
+          description: Rasio cicilan sebagai pecahan desimal, mis. "0.1766". Tidak ada kalau belum ada data gaji.
+        zone: { $ref: "#/components/schemas/Zone" }
+        headroom:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Ruang cicilan per bulan sampai batas 30%; negatif berarti sudah lewat.
+        accounts:
+          type: array
+          items: { $ref: "#/components/schemas/DebtAccount" }
+    CashflowNode:
+      type: object
+      required: [id, kind]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [income, hub, expense, saved, deficit] }
+        label: { type: string, description: "Nama akun untuk node income/expense; node lain diberi label oleh UI." }
+    CashflowLink:
+      type: object
+      required: [source, target, value]
+      properties:
+        source: { type: string }
+        target: { type: string }
+        value: { $ref: "#/components/schemas/Money" }
+    Cashflow:
+      type: object
+      required: [month, currency, income, expense, saved, nodes, links]
+      properties:
+        month: { type: string, example: "2026-11" }
+        currency: { $ref: "#/components/schemas/Currency" }
+        income: { $ref: "#/components/schemas/Money" }
+        expense: { $ref: "#/components/schemas/Money" }
+        saved:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Pemasukan − pengeluaran; negatif berarti menutup dari tabungan.
+        saved_rate:
+          type: string
+          description: saved ÷ income sebagai pecahan desimal, mis. "0.5683". Tidak ada kalau pemasukan nol.
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowNode" }
+        links:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowLink" }
     Problem:
       type: object
       required: [type, title, status, code]

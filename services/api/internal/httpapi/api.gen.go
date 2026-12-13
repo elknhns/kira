@@ -9,25 +9,52 @@ import (
 
 // Defines values for AccountType.
 const (
-	Asset     AccountType = "asset"
-	Equity    AccountType = "equity"
-	Expense   AccountType = "expense"
-	Income    AccountType = "income"
-	Liability AccountType = "liability"
+	AccountTypeAsset     AccountType = "asset"
+	AccountTypeEquity    AccountType = "equity"
+	AccountTypeExpense   AccountType = "expense"
+	AccountTypeIncome    AccountType = "income"
+	AccountTypeLiability AccountType = "liability"
 )
 
 // Valid indicates whether the value is a known member of the AccountType enum.
 func (e AccountType) Valid() bool {
 	switch e {
-	case Asset:
+	case AccountTypeAsset:
 		return true
-	case Equity:
+	case AccountTypeEquity:
 		return true
-	case Expense:
+	case AccountTypeExpense:
 		return true
-	case Income:
+	case AccountTypeIncome:
 		return true
-	case Liability:
+	case AccountTypeLiability:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CashflowNodeKind.
+const (
+	CashflowNodeKindDeficit CashflowNodeKind = "deficit"
+	CashflowNodeKindExpense CashflowNodeKind = "expense"
+	CashflowNodeKindHub     CashflowNodeKind = "hub"
+	CashflowNodeKindIncome  CashflowNodeKind = "income"
+	CashflowNodeKindSaved   CashflowNodeKind = "saved"
+)
+
+// Valid indicates whether the value is a known member of the CashflowNodeKind enum.
+func (e CashflowNodeKind) Valid() bool {
+	switch e {
+	case CashflowNodeKindDeficit:
+		return true
+	case CashflowNodeKindExpense:
+		return true
+	case CashflowNodeKindHub:
+		return true
+	case CashflowNodeKindIncome:
+		return true
+	case CashflowNodeKindSaved:
 		return true
 	default:
 		return false
@@ -52,6 +79,54 @@ func (e Currency) Valid() bool {
 	}
 }
 
+// Defines values for EntryKind.
+const (
+	FxConversion EntryKind = "fx_conversion"
+	Normal       EntryKind = "normal"
+	Opening      EntryKind = "opening"
+	Reversal     EntryKind = "reversal"
+	Valuation    EntryKind = "valuation"
+)
+
+// Valid indicates whether the value is a known member of the EntryKind enum.
+func (e EntryKind) Valid() bool {
+	switch e {
+	case FxConversion:
+		return true
+	case Normal:
+		return true
+	case Opening:
+		return true
+	case Reversal:
+		return true
+	case Valuation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Zone.
+const (
+	Danger Zone = "danger"
+	Ok     Zone = "ok"
+	Warn   Zone = "warn"
+)
+
+// Valid indicates whether the value is a known member of the Zone enum.
+func (e Zone) Valid() bool {
+	switch e {
+	case Danger:
+		return true
+	case Ok:
+		return true
+	case Warn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Account defines model for Account.
 type Account struct {
 	// Balance Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
@@ -69,6 +144,12 @@ type Account struct {
 	Type    AccountType `json:"type"`
 }
 
+// AccountDetail defines model for AccountDetail.
+type AccountDetail struct {
+	Account      Account       `json:"account"`
+	Installments []Installment `json:"installments"`
+}
+
 // AccountList defines model for AccountList.
 type AccountList struct {
 	Accounts []Account `json:"accounts"`
@@ -76,6 +157,55 @@ type AccountList struct {
 
 // AccountType defines model for AccountType.
 type AccountType string
+
+// Cashflow defines model for Cashflow.
+type Cashflow struct {
+	Currency Currency `json:"currency"`
+
+	// Expense Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Expense Money `json:"expense"`
+
+	// Income Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Income Money          `json:"income"`
+	Links  []CashflowLink `json:"links"`
+
+	// Month Example: 2026-11
+	Month string         `json:"month"`
+	Nodes []CashflowNode `json:"nodes"`
+
+	// Saved Pemasukan − pengeluaran; negatif berarti menutup dari tabungan.
+	Saved Money `json:"saved"`
+
+	// SavedRate saved ÷ income sebagai pecahan desimal, mis. "0.5683". Tidak ada kalau pemasukan nol.
+	SavedRate *string `json:"saved_rate,omitempty"`
+}
+
+// CashflowLink defines model for CashflowLink.
+type CashflowLink struct {
+	Source string `json:"source"`
+	Target string `json:"target"`
+
+	// Value Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Value Money `json:"value"`
+}
+
+// CashflowNode defines model for CashflowNode.
+type CashflowNode struct {
+	Id   string           `json:"id"`
+	Kind CashflowNodeKind `json:"kind"`
+
+	// Label Nama akun untuk node income/expense; node lain diberi label oleh UI.
+	Label *string `json:"label,omitempty"`
+}
+
+// CashflowNodeKind defines model for CashflowNode.Kind.
+type CashflowNodeKind string
 
 // CreditTerms defines model for CreditTerms.
 type CreditTerms struct {
@@ -88,12 +218,89 @@ type CreditTerms struct {
 	// Limit Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
 	//
 	// Example: 18345678.0000
-	Limit        Money `json:"limit"`
-	StatementDay *int  `json:"statement_day,omitempty"`
+	Limit Money `json:"limit"`
+
+	// MonthlyRate Bunga per bulan dalam persen, mis. "1.7500".
+	MonthlyRate  *string `json:"monthly_rate,omitempty"`
+	StatementDay *int    `json:"statement_day,omitempty"`
+
+	// Utilization Pemakaian limit sebagai pecahan desimal (saldo ÷ limit), mis. "0.2200".
+	Utilization *string `json:"utilization,omitempty"`
 }
 
 // Currency defines model for Currency.
 type Currency string
+
+// DebtAccount defines model for DebtAccount.
+type DebtAccount struct {
+	Account      Account       `json:"account"`
+	Installments []Installment `json:"installments"`
+}
+
+// Debts defines model for Debts.
+type Debts struct {
+	Accounts []DebtAccount `json:"accounts"`
+	Currency Currency      `json:"currency"`
+
+	// Headroom Ruang cicilan per bulan sampai batas 30%; negatif berarti sudah lewat.
+	Headroom Money `json:"headroom"`
+
+	// InstallmentRatio Rasio cicilan sebagai pecahan desimal, mis. "0.1766". Tidak ada kalau belum ada data gaji.
+	InstallmentRatio *string `json:"installment_ratio,omitempty"`
+
+	// MonthlyIncome Rata-rata gaji 3 bulan penuh terakhir.
+	MonthlyIncome Money `json:"monthly_income"`
+
+	// MonthlyInstallments Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	MonthlyInstallments Money `json:"monthly_installments"`
+
+	// Total Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Total Money `json:"total"`
+	Zone  *Zone `json:"zone,omitempty"`
+}
+
+// Entry defines model for Entry.
+type Entry struct {
+	Date        openapi_types.Date `json:"date"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	Kind        EntryKind          `json:"kind"`
+	Postings    []EntryPosting     `json:"postings"`
+
+	// ReversedBy Jurnal balik yang mengoreksi jurnal ini.
+	ReversedBy *openapi_types.UUID `json:"reversed_by,omitempty"`
+
+	// ReversesId Jurnal yang dibalik oleh jurnal ini.
+	ReversesId *openapi_types.UUID `json:"reverses_id,omitempty"`
+}
+
+// EntryKind defines model for EntryKind.
+type EntryKind string
+
+// EntryPage defines model for EntryPage.
+type EntryPage struct {
+	Entries    []Entry `json:"entries"`
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// EntryPosting defines model for EntryPosting.
+type EntryPosting struct {
+	AccountId   openapi_types.UUID `json:"account_id"`
+	AccountName string             `json:"account_name"`
+	AccountType AccountType        `json:"account_type"`
+
+	// Amount Mentah: + debit, − kredit.
+	Amount   Money    `json:"amount"`
+	Currency Currency `json:"currency"`
+
+	// NaturalAmount Perubahan saldo natural akun ini (utang bertambah = positif).
+	NaturalAmount Money  `json:"natural_amount"`
+	Subtype       string `json:"subtype"`
+}
 
 // FxRate defines model for FxRate.
 type FxRate struct {
@@ -109,6 +316,34 @@ type FxRate struct {
 type Health struct {
 	// Status Example: ok
 	Status string `json:"status"`
+}
+
+// Installment defines model for Installment.
+type Installment struct {
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Description Example: Laptop 0%
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Monthly Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Monthly    Money `json:"monthly"`
+	MonthsLeft int   `json:"months_left"`
+
+	// PaidMonths Termasuk bulan berjalan.
+	PaidMonths int `json:"paid_months"`
+
+	// Principal Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Principal Money `json:"principal"`
+
+	// Remaining monthly × months_left
+	Remaining   Money              `json:"remaining"`
+	StartMonth  openapi_types.Date `json:"start_month"`
+	TenorMonths int                `json:"tenor_months"`
 }
 
 // Money Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
@@ -139,8 +374,30 @@ type NetWorth struct {
 	// Example: 18345678.0000
 	NetWorth Money `json:"net_worth"`
 
+	// Points Titik akhir bulan (lama → baru), ditutup titik hari ini.
+	Points []NetWorthPoint `json:"points"`
+
 	// Rates Kurs yang dipakai untuk konversi ke IDR.
 	Rates []FxRate `json:"rates"`
+}
+
+// NetWorthPoint defines model for NetWorthPoint.
+type NetWorthPoint struct {
+	// Assets Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Assets Money              `json:"assets"`
+	Date   openapi_types.Date `json:"date"`
+
+	// Liabilities Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Liabilities Money `json:"liabilities"`
+
+	// NetWorth Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	NetWorth Money `json:"net_worth"`
 }
 
 // Problem defines model for Problem.
@@ -155,8 +412,30 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
+// Zone defines model for Zone.
+type Zone string
+
 // ListAccountsParams defines parameters for ListAccounts.
 type ListAccountsParams struct {
 	// Type Filter tipe akun, dipisah koma. Default asset,liability.
 	Type *string `form:"type,omitempty" json:"type,omitempty"`
+}
+
+// ListEntriesParams defines parameters for ListEntries.
+type ListEntriesParams struct {
+	AccountId *openapi_types.UUID `form:"account_id,omitempty" json:"account_id,omitempty"`
+	Cursor    *string             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetCashflowParams defines parameters for GetCashflow.
+type GetCashflowParams struct {
+	// Month Bulan dalam format YYYY-MM. Default bulan lalu.
+	Month *string `form:"month,omitempty" json:"month,omitempty"`
+}
+
+// GetNetWorthParams defines parameters for GetNetWorth.
+type GetNetWorthParams struct {
+	// Months Jumlah titik akhir bulan sebelum bulan ini.
+	Months *int `form:"months,omitempty" json:"months,omitempty"`
 }

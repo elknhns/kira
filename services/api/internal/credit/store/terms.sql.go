@@ -7,10 +7,85 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 )
+
+const insertInstallment = `-- name: InsertInstallment :one
+INSERT INTO credit.installments (account_id, description, principal, monthly_amount, tenor_months, start_month)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id
+`
+
+type InsertInstallmentParams struct {
+	AccountID     uuid.UUID
+	Description   string
+	Principal     decimal.Decimal
+	MonthlyAmount decimal.Decimal
+	TenorMonths   int16
+	StartMonth    time.Time
+}
+
+func (q *Queries) InsertInstallment(ctx context.Context, arg InsertInstallmentParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertInstallment,
+		arg.AccountID,
+		arg.Description,
+		arg.Principal,
+		arg.MonthlyAmount,
+		arg.TenorMonths,
+		arg.StartMonth,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const installmentsForUser = `-- name: InstallmentsForUser :many
+SELECT i.id, i.account_id, i.description, i.principal, i.monthly_amount, i.tenor_months, i.start_month
+  FROM credit.installments i JOIN ledger.v_account_balances a ON a.account_id = i.account_id
+ WHERE a.user_id = $1
+ ORDER BY i.start_month, i.id
+`
+
+type InstallmentsForUserRow struct {
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	Description   string
+	Principal     decimal.Decimal
+	MonthlyAmount decimal.Decimal
+	TenorMonths   int16
+	StartMonth    time.Time
+}
+
+func (q *Queries) InstallmentsForUser(ctx context.Context, userID uuid.UUID) ([]InstallmentsForUserRow, error) {
+	rows, err := q.db.Query(ctx, installmentsForUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []InstallmentsForUserRow
+	for rows.Next() {
+		var i InstallmentsForUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.Description,
+			&i.Principal,
+			&i.MonthlyAmount,
+			&i.TenorMonths,
+			&i.StartMonth,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const termsForUser = `-- name: TermsForUser :many
 SELECT t.account_id, t.credit_limit, t.statement_day, t.due_day, t.monthly_rate

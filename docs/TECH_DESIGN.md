@@ -688,13 +688,14 @@ CREATE TABLE api.idempotency_keys (
 | `GET /v1/me` | Profil + settings (locale, mata uang dasar, status persetujuan AI) |
 | `PATCH /v1/me/settings` | Ubah locale, persetujuan AI |
 | `GET /v1/accounts` · `POST /v1/accounts` | Daftar/buat akun (termasuk `credit_terms`) |
+| `GET /v1/accounts/{id}` | Detail akun + cicilan aktif di akun itu |
 | `GET /v1/accounts/{id}/balance?at=` | Saldo per tanggal |
 | `GET /v1/entries?account_id=&cursor=` | Riwayat jurnal |
 | `POST /v1/entries` | Buat jurnal (postings seimbang per mata uang) |
 | `POST /v1/entries/{id}/reverse` | Jurnal balik |
 | `POST /v1/fx/convert` | Helper konversi IDR↔USD (membuat jurnal `fx_conversion`) |
 | `GET /v1/debts` | Utang + sisa limit + cicilan + **rasio cicilan** |
-| `GET /v1/reports/net-worth?from=&to=&interval=month` | Seri kekayaan bersih (IDR) |
+| `GET /v1/reports/net-worth?months=` | Kekayaan bersih hari ini + seri akhir bulan (IDR, kurs per tanggal) |
 | `GET /v1/reports/cashflow?month=` | Node & link untuk Sankey |
 | `GET /v1/reports/health` | Cek kesehatan keuangan (dana darurat, rasio cicilan, rasio tabungan, pemakaian limit, progres tujuan) |
 | `GET /v1/envelopes?month=` · `POST /v1/envelopes` | Amplop + budget + saldo |

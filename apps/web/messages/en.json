@@ -1,13 +1,22 @@
 {
   "Meta": {
-    "title": "Kira · Personal Finance Assistant",
+    "title": "Kira · Money Assistant",
     "description": "Track assets, debts and budget envelopes, then simulate your financial future."
   },
   "Header": {
-    "tagline": "Finance Assistant",
-    "demo": "Demo mode · read-only",
+    "tagline": "Money Assistant",
+    "demo": "Demo mode · read only",
     "switchLanguage": "Bahasa Indonesia",
     "switchLanguageLabel": "Switch language to Bahasa Indonesia"
+  },
+  "Nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "accounts": "Accounts",
+    "kira": "Kira",
+    "simulate": "Simulate",
+    "budget": "Budget",
+    "askKira": "Ask Kira"
   },
   "Home": {
     "greeting": "Good morning,",
@@ -17,22 +26,106 @@
     "debts": "Debts",
     "liquid": "Liquid funds",
     "rateNote": "USD/IDR rate {rate} as of {date}",
-    "assetsTitle": "Assets",
-    "debtsTitle": "Debts",
-    "onBudget": "On budget",
-    "available": "{available} available of {limit}",
-    "loadError": "Accounts could not be loaded. Please try again shortly.",
+    "chartTitle": "Net worth",
+    "cashflowTitle": "Where the {month} salary went",
+    "seeAccounts": "See all accounts",
+    "loadError": "We couldn't load this data yet. Try reloading in a moment.",
     "disclaimer": "Kira is a simulation and education tool, not investment advice."
+  },
+  "Accounts": {
+    "title": "Accounts",
+    "tabsLabel": "Account type",
+    "tabAssets": "Assets · {total}",
+    "tabDebts": "Debts · {total}",
+    "assetsNote": "USD balances are converted to IDR at the daily rate. Gold and JHT values are updated manually.",
+    "onBudget": "On budget",
+    "back": "Back to accounts",
+    "balance": "Balance",
+    "notFound": "This account wasn't found.",
+    "loadError": "We couldn't load your accounts yet. Try reloading in a moment."
+  },
+  "Credit": {
+    "currentBill": "Current balance",
+    "used": "{pct} of {limit} used",
+    "remaining": "{amount} left",
+    "usage": "Credit used",
+    "statementDay": "Statement",
+    "dayOfMonth": "day {day}",
+    "dueDate": "Due",
+    "interest": "Interest",
+    "interestValue": "±{rate}%/mo",
+    "installmentsOnAccount": "Installments on this account",
+    "installmentLeft": "{left} of {tenor} months left",
+    "perMonth": "{amount}/mo",
+    "installmentRemaining": "{amount} left",
+    "usedShort": "{pct} used",
+    "availableLimit": "{amount} available",
+    "nextDue": "Due {date}"
+  },
+  "Debts": {
+    "ratioTitle": "Debt-to-income ratio",
+    "zone_ok": "Healthy",
+    "zone_warn": "Caution",
+    "zone_danger": "Risky",
+    "scale0": "0%",
+    "scaleWarn": "30% caution",
+    "scaleDanger": "35%+ risky",
+    "scaleMax": "60%",
+    "ratioText": "Installments of {installments} on an income of {income}/month.",
+    "headroomText": "About {headroom}/month of room left before the 30% limit banks commonly use for mortgages.",
+    "overText": "{over}/month above the 30% limit banks commonly use for mortgages.",
+    "noIncome": "The ratio appears once there are 3 months of salary data.",
+    "ratioMeter": "Debt-to-income ratio {pct}, {zone} zone",
+    "installmentsTitle": "Active installments"
+  },
+  "Entries": {
+    "history": "History",
+    "loadMore": "Load older transactions",
+    "reversed": "Corrected",
+    "reversal": "Correction",
+    "opening": "Opening balance",
+    "valuation": "Revaluation",
+    "noEntries": "No transactions yet.",
+    "immutableNote": "Transactions are never edited or deleted. A correction is recorded as a reversing entry, so the history stays intact.",
+    "loadError": "We couldn't load the history yet.",
+    "newest": "Back to latest transactions"
+  },
+  "Charts": {
+    "viewTable": "View as table",
+    "month": "Month",
+    "netWorth": "Net worth",
+    "assets": "Assets",
+    "debts": "Debts",
+    "today": "today",
+    "netWorthAria": "Line chart of net worth: from {from} on {fromDate} to {to} on {toDate}.",
+    "from": "From",
+    "to": "To",
+    "amount": "Amount"
+  },
+  "Cashflow": {
+    "hub": "Income",
+    "saved": "Left to save",
+    "deficit": "Taken from savings",
+    "summary": "Income {income} · spending {expense}",
+    "savedSummary": "{saved} left ({pct} of income)",
+    "deficitSummary": "{deficit} short, covered from savings",
+    "aria": "Money flow diagram for {month}: income {income}, spending {expense}.",
+    "empty": "No income or spending this month yet."
+  },
+  "ComingSoon": {
+    "title": "Coming soon",
+    "body": "The {page} page is being built (planned for week {week}). Meanwhile, check out Home and Accounts.",
+    "home": "Go to Home"
   },
   "Subtype": {
     "bank": "Bank account",
     "ewallet": "E-wallet",
     "money_market_fund": "Money market fund",
     "gold": "Gold",
-    "jht": "BPJS retirement savings · illiquid",
+    "jht": "JHT pension · not liquid",
     "credit_card": "Credit card",
-    "paylater": "Buy now, pay later",
-    "kta": "Unsecured personal loan",
+    "paylater": "Paylater",
+    "kta": "Personal loan",
     "other": "Other"
   }
 }

@@ -62,3 +62,4 @@ tasks:
       - task: test:api
       - pnpm -r lint
       - pnpm -r typecheck
+      - pnpm -r test

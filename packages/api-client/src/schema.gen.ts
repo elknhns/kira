@@ -38,6 +38,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Satu akun beserta syarat kredit dan cicilan aktifnya */
+        get: operations["getAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat jurnal, terbaru dulu (cursor pagination) */
+        get: operations["listEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Utang, sisa limit, cicilan, dan rasio cicilan */
+        get: operations["getDebts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/net-worth": {
         parameters: {
             query?: never;
@@ -45,11 +96,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Kekayaan bersih saat ini dalam IDR
-         * @description Minggu 2 menambah seri bulanan (`points`) untuk grafik.
-         */
+        /** Kekayaan bersih saat ini dalam IDR, plus seri akhir bulan untuk grafik */
         get: operations["getNetWorth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/cashflow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Arus pemasukan → pengeluaran satu bulan (node & link untuk Sankey) */
+        get: operations["getCashflow"];
         put?: never;
         post?: never;
         delete?: never;
@@ -80,6 +145,10 @@ export interface components {
             available: components["schemas"]["Money"];
             statement_day?: number;
             due_day?: number;
+            /** @description Bunga per bulan dalam persen, mis. "1.7500". */
+            monthly_rate?: string;
+            /** @description Pemakaian limit sebagai pecahan desimal (saldo ÷ limit), mis. "0.2200". */
+            utilization?: string;
         };
         Account: {
             /** Format: uuid */
@@ -115,6 +184,118 @@ export interface components {
             liquid: components["schemas"]["Money"];
             /** @description Kurs yang dipakai untuk konversi ke IDR. */
             rates: components["schemas"]["FxRate"][];
+            /** @description Titik akhir bulan (lama → baru), ditutup titik hari ini. */
+            points: components["schemas"]["NetWorthPoint"][];
+        };
+        NetWorthPoint: {
+            /** Format: date */
+            date: string;
+            assets: components["schemas"]["Money"];
+            liabilities: components["schemas"]["Money"];
+            net_worth: components["schemas"]["Money"];
+        };
+        Installment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            account_id: string;
+            /** @example Laptop 0% */
+            description: string;
+            principal: components["schemas"]["Money"];
+            monthly: components["schemas"]["Money"];
+            tenor_months: number;
+            /** @description Termasuk bulan berjalan. */
+            paid_months: number;
+            months_left: number;
+            /** @description monthly × months_left */
+            remaining: components["schemas"]["Money"];
+            /** Format: date */
+            start_month: string;
+        };
+        AccountDetail: {
+            account: components["schemas"]["Account"];
+            installments: components["schemas"]["Installment"][];
+        };
+        /** @enum {string} */
+        EntryKind: "normal" | "reversal" | "fx_conversion" | "valuation" | "opening";
+        EntryPosting: {
+            /** Format: uuid */
+            account_id: string;
+            account_name: string;
+            account_type: components["schemas"]["AccountType"];
+            subtype: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Mentah: + debit, − kredit. */
+            amount: components["schemas"]["Money"];
+            /** @description Perubahan saldo natural akun ini (utang bertambah = positif). */
+            natural_amount: components["schemas"]["Money"];
+        };
+        Entry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            description: string;
+            kind: components["schemas"]["EntryKind"];
+            /**
+             * Format: uuid
+             * @description Jurnal yang dibalik oleh jurnal ini.
+             */
+            reverses_id?: string;
+            /**
+             * Format: uuid
+             * @description Jurnal balik yang mengoreksi jurnal ini.
+             */
+            reversed_by?: string;
+            postings: components["schemas"]["EntryPosting"][];
+        };
+        EntryPage: {
+            entries: components["schemas"]["Entry"][];
+            next_cursor?: string;
+        };
+        /** @enum {string} */
+        Zone: "ok" | "warn" | "danger";
+        DebtAccount: {
+            account: components["schemas"]["Account"];
+            installments: components["schemas"]["Installment"][];
+        };
+        Debts: {
+            currency: components["schemas"]["Currency"];
+            total: components["schemas"]["Money"];
+            monthly_installments: components["schemas"]["Money"];
+            /** @description Rata-rata gaji 3 bulan penuh terakhir. */
+            monthly_income: components["schemas"]["Money"];
+            /** @description Rasio cicilan sebagai pecahan desimal, mis. "0.1766". Tidak ada kalau belum ada data gaji. */
+            installment_ratio?: string;
+            zone?: components["schemas"]["Zone"];
+            /** @description Ruang cicilan per bulan sampai batas 30%; negatif berarti sudah lewat. */
+            headroom: components["schemas"]["Money"];
+            accounts: components["schemas"]["DebtAccount"][];
+        };
+        CashflowNode: {
+            id: string;
+            /** @enum {string} */
+            kind: "income" | "hub" | "expense" | "saved" | "deficit";
+            /** @description Nama akun untuk node income/expense; node lain diberi label oleh UI. */
+            label?: string;
+        };
+        CashflowLink: {
+            source: string;
+            target: string;
+            value: components["schemas"]["Money"];
+        };
+        Cashflow: {
+            /** @example 2026-11 */
+            month: string;
+            currency: components["schemas"]["Currency"];
+            income: components["schemas"]["Money"];
+            expense: components["schemas"]["Money"];
+            /** @description Pemasukan − pengeluaran; negatif berarti menutup dari tabungan. */
+            saved: components["schemas"]["Money"];
+            /** @description saved ÷ income sebagai pecahan desimal, mis. "0.5683". Tidak ada kalau pemasukan nol. */
+            saved_rate?: string;
+            nodes: components["schemas"]["CashflowNode"][];
+            links: components["schemas"]["CashflowLink"][];
         };
         Problem: {
             /** @example about:blank */
@@ -188,7 +369,55 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getNetWorth: {
+    getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listEntries: {
+        parameters: {
+            query?: {
+                account_id?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDebts: {
         parameters: {
             query?: never;
             header?: never;
@@ -203,7 +432,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["Debts"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNetWorth: {
+        parameters: {
+            query?: {
+                /** @description Jumlah titik akhir bulan sebelum bulan ini. */
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["NetWorth"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getCashflow: {
+        parameters: {
+            query?: {
+                /** @description Bulan dalam format YYYY-MM. Default bulan lalu. */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cashflow"];
                 };
             };
             default: components["responses"]["Problem"];

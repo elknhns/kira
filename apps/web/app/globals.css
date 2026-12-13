@@ -13,6 +13,13 @@
   --kira-warn-bg: #fef3c7;
   --kira-warn-fg: #92400e;
   --kira-danger: #b91c1c;
+  --kira-danger-bg: #fee2e2;
+  --kira-ok-bg: #d1fae5;
+  --kira-ok-fg: #065f46;
+  --kira-zone-ok: #a7f3d0;
+  --kira-zone-warn: #fde68a;
+  --kira-zone-danger: #fca5a5;
+  --kira-chart-baseline: #9aa9a5;
 }
 
 @theme inline {
@@ -27,7 +34,16 @@
   --color-warn-bg: var(--kira-warn-bg);
   --color-warn-fg: var(--kira-warn-fg);
   --color-danger: var(--kira-danger);
+  --color-danger-bg: var(--kira-danger-bg);
+  --color-ok-bg: var(--kira-ok-bg);
+  --color-ok-fg: var(--kira-ok-fg);
+  --color-zone-ok: var(--kira-zone-ok);
+  --color-zone-warn: var(--kira-zone-warn);
+  --color-zone-danger: var(--kira-zone-danger);
+  --color-baseline: var(--kira-chart-baseline);
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --radius-input: 10px;
+  --radius-sm: 14px;
   --radius-card: 16px;
   --radius-hero: 20px;
 }
@@ -39,4 +55,10 @@ body {
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Target sentuh minimal 44 px (TD §11) dan fokus yang selalu terlihat. */
+:focus-visible {
+  outline: 2px solid var(--kira-primary);
+  outline-offset: 2px;
 }

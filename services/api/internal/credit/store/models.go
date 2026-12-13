@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shopspring/decimal"
 )
 
@@ -222,7 +221,7 @@ type CreditVActiveInstallment struct {
 type GoalsGoal struct {
 	EnvelopeID   uuid.UUID
 	TargetAmount decimal.Decimal
-	TargetDate   pgtype.Date
+	TargetDate   *time.Time
 	Priority     int16
 }
 

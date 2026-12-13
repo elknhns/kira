@@ -7,6 +7,14 @@ export type Schemas = components["schemas"];
 export type Account = Schemas["Account"];
 export type NetWorth = Schemas["NetWorth"];
 export type Problem = Schemas["Problem"];
+export type NetWorthPoint = Schemas["NetWorthPoint"];
+export type AccountDetail = Schemas["AccountDetail"];
+export type Installment = Schemas["Installment"];
+export type Entry = Schemas["Entry"];
+export type EntryPage = Schemas["EntryPage"];
+export type Debts = Schemas["Debts"];
+export type DebtAccount = Schemas["DebtAccount"];
+export type Cashflow = Schemas["Cashflow"];
 /** Nominal desimal sebagai string. Jangan diubah ke number. */
 export type Money = Schemas["Money"];
 

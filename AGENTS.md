@@ -20,7 +20,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - `task check`: semua yang dicek CI.
 
 ## Aturan yang tidak boleh dilanggar
-- Uang: `decimal.Decimal` di Go, string di JSON & TS. Tidak pernah `float64`/`Number()` (kecuali engine simulasi).
+- Uang: `decimal.Decimal` di Go, string di JSON & TS. Tidak pernah `float64`/`Number()` (kecuali engine simulasi dan `toPlotValue` di `apps/web/lib/money` untuk geometri grafik). Rasio & persen dihitung server.
 - Ledger append-only; koreksi lewat jurnal balik. Invarian dijaga database (lihat `00001_init.sql`).
 - Modul hanya membaca schema modul lain lewat antarmuka Go atau view `v_*`.
 - Kode generated (`store/`, `api.gen.go`) tidak diedit manual.

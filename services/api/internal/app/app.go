@@ -32,7 +32,7 @@ func New(ctx context.Context, cfg platform.Config) (*App, error) {
 	}
 	a := &App{DB: db, Ledger: ledger.New(db), Market: market.New(db)}
 	a.Credit = credit.New(db, a.Ledger)
-	a.Reports = reports.New(a.Ledger, a.Market)
+	a.Reports = reports.New(a.Ledger, a.Market, a.Credit)
 	a.Handler = httpapi.Router(httpapi.Deps{DB: db, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, DemoUserID: cfg.DemoUserID})
 	return a, nil
 }

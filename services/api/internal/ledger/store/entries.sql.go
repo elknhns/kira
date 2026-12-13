@@ -13,6 +13,204 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const balancesAt = `-- name: BalancesAt :many
+SELECT d.as_of::date AS as_of, a.id AS account_id, a.type, a.subtype, a.currency,
+       coalesce(sum(p.amount), 0)::numeric(19,4) AS balance
+  FROM unnest($1::date[]) AS d(as_of)
+  CROSS JOIN ledger.accounts a
+  LEFT JOIN (ledger.postings p JOIN ledger.journal_entries j ON j.id = p.entry_id)
+         ON p.account_id = a.id AND j.entry_date <= d.as_of
+ WHERE a.user_id = $2 AND a.type IN ('asset', 'liability')
+ GROUP BY d.as_of, a.id
+ ORDER BY d.as_of, a.id
+`
+
+type BalancesAtParams struct {
+	Dates  []time.Time
+	UserID uuid.UUID
+}
+
+type BalancesAtRow struct {
+	AsOf      time.Time
+	AccountID uuid.UUID
+	Type      LedgerAccountType
+	Subtype   string
+	Currency  string
+	Balance   decimal.Decimal
+}
+
+// Saldo mentah (debit +) tiap akun aset & utang pada beberapa tanggal sekaligus.
+func (q *Queries) BalancesAt(ctx context.Context, arg BalancesAtParams) ([]BalancesAtRow, error) {
+	rows, err := q.db.Query(ctx, balancesAt, arg.Dates, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BalancesAtRow
+	for rows.Next() {
+		var i BalancesAtRow
+		if err := rows.Scan(
+			&i.AsOf,
+			&i.AccountID,
+			&i.Type,
+			&i.Subtype,
+			&i.Currency,
+			&i.Balance,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const entriesPage = `-- name: EntriesPage :many
+SELECT j.id, j.entry_date, j.description, j.kind, j.reverses_id, r.id AS reversed_by
+  FROM ledger.journal_entries j
+  LEFT JOIN ledger.journal_entries r ON r.reverses_id = j.id
+ WHERE j.user_id = $1
+   AND ($2::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM ledger.postings p WHERE p.entry_id = j.id AND p.account_id = $2::uuid))
+   AND ($3::date IS NULL
+        OR (j.entry_date, j.id) < ($3::date, $4::uuid))
+ ORDER BY j.entry_date DESC, j.id DESC
+ LIMIT $5
+`
+
+type EntriesPageParams struct {
+	UserID     uuid.UUID
+	AccountID  uuid.NullUUID
+	BeforeDate *time.Time
+	BeforeID   uuid.NullUUID
+	Lim        int32
+}
+
+type EntriesPageRow struct {
+	ID          uuid.UUID
+	EntryDate   time.Time
+	Description string
+	Kind        LedgerEntryKind
+	ReversesID  uuid.NullUUID
+	ReversedBy  uuid.NullUUID
+}
+
+// Riwayat jurnal terbaru dulu, keyset pagination pada (entry_date, id).
+func (q *Queries) EntriesPage(ctx context.Context, arg EntriesPageParams) ([]EntriesPageRow, error) {
+	rows, err := q.db.Query(ctx, entriesPage,
+		arg.UserID,
+		arg.AccountID,
+		arg.BeforeDate,
+		arg.BeforeID,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EntriesPageRow
+	for rows.Next() {
+		var i EntriesPageRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EntryDate,
+			&i.Description,
+			&i.Kind,
+			&i.ReversesID,
+			&i.ReversedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const entryHeader = `-- name: EntryHeader :one
+SELECT id, user_id, entry_date, description, kind FROM ledger.journal_entries WHERE id = $1
+`
+
+type EntryHeaderRow struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	EntryDate   time.Time
+	Description string
+	Kind        LedgerEntryKind
+}
+
+func (q *Queries) EntryHeader(ctx context.Context, id uuid.UUID) (EntryHeaderRow, error) {
+	row := q.db.QueryRow(ctx, entryHeader, id)
+	var i EntryHeaderRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.EntryDate,
+		&i.Description,
+		&i.Kind,
+	)
+	return i, err
+}
+
+const flows = `-- name: Flows :many
+SELECT a.id, a.name, a.type, a.subtype, a.currency, sum(p.amount)::numeric(19,4) AS amount
+  FROM ledger.postings p
+  JOIN ledger.journal_entries j ON j.id = p.entry_id
+  JOIN ledger.accounts a ON a.id = p.account_id
+ WHERE a.user_id = $1 AND a.type IN ('income', 'expense')
+   AND j.kind IN ('normal', 'reversal')
+   AND j.entry_date BETWEEN $2 AND $3
+ GROUP BY a.id
+ ORDER BY a.type, a.created_at
+`
+
+type FlowsParams struct {
+	UserID   uuid.UUID
+	FromDate time.Time
+	ToDate   time.Time
+}
+
+type FlowsRow struct {
+	ID       uuid.UUID
+	Name     string
+	Type     LedgerAccountType
+	Subtype  string
+	Currency string
+	Amount   decimal.Decimal
+}
+
+// Arus pendapatan & beban dalam rentang tanggal. Revaluasi dan saldo awal bukan arus kas.
+func (q *Queries) Flows(ctx context.Context, arg FlowsParams) ([]FlowsRow, error) {
+	rows, err := q.db.Query(ctx, flows, arg.UserID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FlowsRow
+	for rows.Next() {
+		var i FlowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Type,
+			&i.Subtype,
+			&i.Currency,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertJournalEntry = `-- name: InsertJournalEntry :one
 INSERT INTO ledger.journal_entries (user_id, entry_date, description, kind, idempotency_key)
 VALUES ($1, $2, $3, $4, $5)
@@ -61,6 +259,33 @@ func (q *Queries) InsertPosting(ctx context.Context, arg InsertPostingParams) er
 	return err
 }
 
+const insertReversalEntry = `-- name: InsertReversalEntry :one
+INSERT INTO ledger.journal_entries (user_id, entry_date, description, kind, reverses_id, idempotency_key)
+VALUES ($1, $2, $3, 'reversal', $4, $5)
+RETURNING id
+`
+
+type InsertReversalEntryParams struct {
+	UserID         uuid.UUID
+	EntryDate      time.Time
+	Description    string
+	ReversesID     uuid.NullUUID
+	IdempotencyKey *string
+}
+
+func (q *Queries) InsertReversalEntry(ctx context.Context, arg InsertReversalEntryParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertReversalEntry,
+		arg.UserID,
+		arg.EntryDate,
+		arg.Description,
+		arg.ReversesID,
+		arg.IdempotencyKey,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const journalEntryByKey = `-- name: JournalEntryByKey :one
 SELECT id FROM ledger.journal_entries WHERE user_id = $1 AND idempotency_key = $2
 `
@@ -75,4 +300,66 @@ func (q *Queries) JournalEntryByKey(ctx context.Context, arg JournalEntryByKeyPa
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const mirrorEnvelope = `-- name: MirrorEnvelope :one
+SELECT ap.envelope_id
+  FROM ledger.allocation_entries ae
+  JOIN ledger.allocation_postings ap ON ap.entry_id = ae.id
+  JOIN ledger.envelopes e ON e.id = ap.envelope_id
+ WHERE ae.journal_entry_id = $1 AND e.kind <> 'pool'
+ LIMIT 1
+`
+
+// Amplop (selain pool) yang dipakai cermin sebuah jurnal.
+func (q *Queries) MirrorEnvelope(ctx context.Context, journalEntryID uuid.NullUUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, mirrorEnvelope, journalEntryID)
+	var envelope_id uuid.UUID
+	err := row.Scan(&envelope_id)
+	return envelope_id, err
+}
+
+const postingsForEntries = `-- name: PostingsForEntries :many
+SELECT p.entry_id, p.account_id, a.name AS account_name, a.type AS account_type, a.subtype, p.currency, p.amount
+  FROM ledger.postings p JOIN ledger.accounts a ON a.id = p.account_id
+ WHERE p.entry_id = ANY($1::uuid[])
+ ORDER BY p.id
+`
+
+type PostingsForEntriesRow struct {
+	EntryID     uuid.UUID
+	AccountID   uuid.UUID
+	AccountName string
+	AccountType LedgerAccountType
+	Subtype     string
+	Currency    string
+	Amount      decimal.Decimal
+}
+
+func (q *Queries) PostingsForEntries(ctx context.Context, entryIds []uuid.UUID) ([]PostingsForEntriesRow, error) {
+	rows, err := q.db.Query(ctx, postingsForEntries, entryIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PostingsForEntriesRow
+	for rows.Next() {
+		var i PostingsForEntriesRow
+		if err := rows.Scan(
+			&i.EntryID,
+			&i.AccountID,
+			&i.AccountName,
+			&i.AccountType,
+			&i.Subtype,
+			&i.Currency,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -54,7 +54,11 @@ func Router(d Deps) http.Handler {
 	r.Get("/healthz", s.healthz)
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/accounts", s.listAccounts)
+		r.Get("/accounts/{id}", s.getAccount)
+		r.Get("/entries", s.listEntries)
+		r.Get("/debts", s.getDebts)
 		r.Get("/reports/net-worth", s.netWorth)
+		r.Get("/reports/cashflow", s.cashflow)
 	})
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Endpoint tidak ditemukan", "")
@@ -99,24 +103,28 @@ func (s *server) listAccounts(w http.ResponseWriter, r *http.Request) {
 	}
 	out := AccountList{Accounts: make([]Account, 0, len(accs))}
 	for _, a := range accs {
-		acc := Account{
-			Id: a.ID, Name: a.Name, Type: AccountType(a.Type), Subtype: a.Subtype,
-			Currency: Currency(a.Currency), OnBudget: a.OnBudget, Balance: a.Balance.StringFixed(4),
+		var t *credit.Terms
+		if tt, ok := terms[a.ID]; ok {
+			t = &tt
 		}
-		if t, ok := terms[a.ID]; ok {
-			acc.Credit = &CreditTerms{
-				Limit: t.Limit.StringFixed(4), Available: t.Limit.Sub(a.Balance).StringFixed(4),
-				StatementDay: optDay(t.StatementDay), DueDay: optDay(t.DueDay),
-			}
-		}
-		out.Accounts = append(out.Accounts, acc)
+		out.Accounts = append(out.Accounts, toAccount(a, t))
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *server) netWorth(w http.ResponseWriter, r *http.Request) {
-	today := s.Now().UTC().Truncate(24 * time.Hour)
+	today := s.today()
+	months, err := intParam(r, "months", 12, 1, 36)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
 	nw, err := s.Reports.NetWorth(r.Context(), userFrom(r), today)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	series, err := s.Reports.NetWorthSeries(r.Context(), userFrom(r), months, today)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -125,6 +133,13 @@ func (s *server) netWorth(w http.ResponseWriter, r *http.Request) {
 		AsOf: openapi_types.Date{Time: nw.AsOf}, Currency: reports.Base,
 		Assets: nw.Assets.StringFixed(4), Liabilities: nw.Liabilities.StringFixed(4),
 		NetWorth: nw.Net.StringFixed(4), Liquid: nw.Liquid.StringFixed(4), Rates: []FxRate{},
+		Points: make([]NetWorthPoint, 0, len(series)),
+	}
+	for _, p := range series {
+		out.Points = append(out.Points, NetWorthPoint{
+			Date: openapi_types.Date{Time: p.Date}, Assets: p.Assets.StringFixed(4),
+			Liabilities: p.Liabilities.StringFixed(4), NetWorth: p.Net.StringFixed(4),
+		})
 	}
 	for _, rt := range nw.Rates {
 		out.Rates = append(out.Rates, FxRate{Base: Currency(rt.Base), Quote: Currency(rt.Quote), Rate: rt.Rate.String(), RateDate: openapi_types.Date{Time: rt.Date}})
@@ -163,9 +178,11 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusUnprocessableEntity, "ENTRY_UNBALANCED", "Jurnal tidak seimbang", "")
 	case errors.Is(err, ledger.ErrCurrencyMismatch):
 		writeProblem(w, http.StatusUnprocessableEntity, "CURRENCY_MISMATCH", "Mata uang tidak cocok", "")
-	case errors.Is(err, ledger.ErrNotFound):
+	case errors.Is(err, ledger.ErrNotFound), errors.Is(err, errNotFound):
 		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan", "")
-	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms):
+	case errors.Is(err, ledger.ErrAlreadyReversed):
+		writeProblem(w, http.StatusConflict, "ALREADY_REVERSED", "Jurnal sudah dikoreksi", "")
+	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, errBadParam):
 		writeProblem(w, http.StatusBadRequest, "INVALID_REQUEST", "Permintaan tidak valid", err.Error())
 	case errors.Is(err, market.ErrRateUnavailable):
 		writeProblem(w, http.StatusServiceUnavailable, "RATE_UNAVAILABLE", "Kurs belum tersedia", "")

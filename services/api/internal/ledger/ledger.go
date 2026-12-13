@@ -232,24 +232,32 @@ func (l *Ledger) Post(ctx context.Context, user uuid.UUID, e NewEntry) (uuid.UUI
 // mirror menulis cermin jurnal di buku amplop: uang masuk ke rekening on-budget
 // masuk ke Belum dialokasikan; uang keluar diambil dari amplop yang dipilih.
 func mirror(ctx context.Context, q *store.Queries, user, journalID uuid.UUID, e NewEntry, delta decimal.Decimal) error {
-	sys, err := systemEnvelopes(ctx, q, user)
-	if err != nil {
-		return err
-	}
-	target := sys.unassigned
+	var env uuid.UUID
 	if delta.IsNegative() && e.Envelope != uuid.Nil {
 		if err := checkEnvelope(ctx, q, user, e.Envelope); err != nil {
 			return err
 		}
-		target = e.Envelope
+		env = e.Envelope
+	}
+	return mirrorTo(ctx, q, user, journalID, e.Date, delta, env)
+}
+
+// mirrorTo menulis cermin ke amplop env (kosong = Belum dialokasikan) dengan pasangan di pool.
+func mirrorTo(ctx context.Context, q *store.Queries, user, journalID uuid.UUID, date time.Time, delta decimal.Decimal, env uuid.UUID) error {
+	sys, err := systemEnvelopes(ctx, q, user)
+	if err != nil {
+		return err
+	}
+	if env == uuid.Nil {
+		env = sys.unassigned
 	}
 	alloc, err := q.InsertAllocationEntry(ctx, store.InsertAllocationEntryParams{
-		UserID: user, EntryDate: e.Date, Source: "mirror", JournalEntryID: uuid.NullUUID{UUID: journalID, Valid: true},
+		UserID: user, EntryDate: date, Source: "mirror", JournalEntryID: uuid.NullUUID{UUID: journalID, Valid: true},
 	})
 	if err != nil {
 		return err
 	}
-	if err := q.InsertAllocationPosting(ctx, store.InsertAllocationPostingParams{EntryID: alloc, EnvelopeID: target, Amount: delta}); err != nil {
+	if err := q.InsertAllocationPosting(ctx, store.InsertAllocationPostingParams{EntryID: alloc, EnvelopeID: env, Amount: delta}); err != nil {
 		return err
 	}
 	return q.InsertAllocationPosting(ctx, store.InsertAllocationPostingParams{EntryID: alloc, EnvelopeID: sys.pool, Amount: delta.Neg()})
@@ -359,6 +367,11 @@ func checkEnvelope(ctx context.Context, q *store.Queries, user, env uuid.UUID) e
 		return ErrNotFound
 	}
 	return err
+}
+
+func isUniqueViolation(err error, constraint string) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == constraint
 }
 
 // mapErr menerjemahkan error Postgres menjadi error domain, supaya error mentah tidak bocor.
