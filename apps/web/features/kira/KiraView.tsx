@@ -156,7 +156,7 @@ function Answer({ message, locale }: { message: KiraUIMessage; locale: AppLocale
       {message.parts.map((part, i) => {
         switch (part.type) {
           case "text":
-            return part.text.trim() ? <p key={i} className="whitespace-pre-line text-sm leading-relaxed">{part.text.trim()}</p> : null;
+            return part.text.trim() ? <p key={i} className="whitespace-pre-line text-sm leading-relaxed">{withBold(part.text.trim())}</p> : null;
           case "data-check":
             return (
               <p key={i} role="note" className="rounded-input bg-warn-bg p-3 text-xs text-warn-fg">
@@ -203,3 +203,8 @@ const LOADING = {
   get_market_snapshot: "loadingMarket",
   run_projection: "loadingProjection",
 } as const;
+
+/** Satu-satunya markdown yang dirender: **tebal**. Sisanya teks biasa (tanpa HTML dari model). */
+function withBold(text: string) {
+  return text.split(/\*\*(.+?)\*\*/g).map((chunk, i) => (i % 2 ? <strong key={i} className="font-semibold">{chunk}</strong> : chunk));
+}

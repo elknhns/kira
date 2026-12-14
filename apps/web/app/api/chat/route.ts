@@ -54,6 +54,9 @@ export async function POST(req: Request) {
         tools: kiraTools,
         stopWhen: isStepCount(5),
         maxOutputTokens: 800,
+        // Angka datang dari tool, bukan dari "berpikir" model; reasoning hanya memakan token keluaran
+        // (pernah menghabiskan batas 800 sebelum teks jawaban sempat ditulis).
+        reasoning: "none",
         abortSignal: req.signal,
         providerOptions: { gateway: { tags: ["kira-chat", `locale:${locale}`] } },
         onError: ({ error }) => console.error("kira: model gagal", error instanceof Error ? error.message : error),

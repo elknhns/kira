@@ -16,6 +16,9 @@ import type { ProjectionResult } from "@/lib/engine/types";
 
 const MONTH = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).describe("Bulan YYYY-MM; kosongkan untuk bulan terakhir yang lengkap");
 
+/** Ambang zona rasio cicilan (sama dengan reports.Debts & ratioZone), ikut di summary agar LLM dan pemeriksa angka mengenalinya. */
+const RATIO_ZONES_PCT = { safe_below: 30, danger_from: 35 } as const;
+
 const toModel = <I,>({ output }: { input: I; output: { summary: unknown } }) => ({ type: "json" as const, value: (output?.summary ?? null) as never });
 
 const goalSummary = (g: Goal) => ({ name: g.name, target: g.target, saved: g.saved, progress: g.progress, target_date: g.target_date ?? null, priority: g.priority });
@@ -66,7 +69,7 @@ export const kiraTools = {
       const d = await unwrap(api().GET("/v1/debts"));
       const summary = {
         currency: d.currency, total_debt: d.total, monthly_installments: d.monthly_installments, monthly_income: d.monthly_income,
-        installment_ratio: d.installment_ratio ?? null, zone: d.zone ?? null, headroom_to_30pct: d.headroom,
+        installment_ratio: d.installment_ratio ?? null, zone: d.zone ?? null, headroom_to_30pct: d.headroom, ratio_zones_pct: RATIO_ZONES_PCT,
         accounts: d.accounts.map(({ account: a, installments }) => ({
           name: a.name, kind: a.subtype, balance: a.balance,
           limit: a.credit?.limit ?? null, available: a.credit?.available ?? null, utilization: a.credit?.utilization ?? null,
@@ -177,7 +180,7 @@ function projectionSummary(
     ...(scenarioResult ? { scenario_end: end(scenarioResult) } : {}),
     goals,
     kpr: main.kpr
-      ? { purchase_month: main.kpr.month, upfront: Math.round(main.kpr.upfront), loan: Math.round(main.kpr.loan), monthly_installment: Math.round(main.kpr.monthly), installment_ratio: Math.round(main.kpr.installment_ratio * 1000) / 1000 }
+      ? { purchase_month: main.kpr.month, upfront: Math.round(main.kpr.upfront), loan: Math.round(main.kpr.loan), monthly_installment: Math.round(main.kpr.monthly), installment_ratio: Math.round(main.kpr.installment_ratio * 1000) / 1000, ratio_zones_pct: RATIO_ZONES_PCT }
       : null,
     first_shortfall: main.first_shortfall,
   };
