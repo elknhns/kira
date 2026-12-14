@@ -4,5 +4,5 @@
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
   "buildCommand": "cd ../web && pnpm build-storybook -o ../storybook/dist",
   "outputDirectory": "dist",
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ../web ../../pnpm-lock.yaml"
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../web ../../pnpm-lock.yaml"
 }
