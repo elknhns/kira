@@ -285,7 +285,7 @@ The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 
 - [x] **Week 4, Plan + home (MVP):** envelope budgets, payday rules with dry run, ECB rate + BI-Rate ticker and RSS news, axe + Playwright smoke tests
 - [x] **Week 5, Ask Kira v1:** streaming bilingual chat, read-only tools plus `run_projection`, chart cards in chat, guardrails and usage limits
 - [x] **Week 6, Ask Kira v2 + Monte Carlo:** financial health check, wedding and supporting-parents scenarios, eval set (15 questions, ≥ 90% pass) in CI, fan chart with "chance of reaching your goal"
-- [ ] **Week 7, Craft:** ✅ Storybook with interaction + a11y tests, ✅ visual regression for charts, ✅ Lighthouse + INP budgets in CI, ✅ dark mode, ✅ error monitoring (Sentry), ✅ [Storybook deployed](https://kira-storybook.vercel.app); left: connect the Sentry account
+- [x] **Week 7, Craft:** Storybook with interaction + a11y tests, visual regression for charts, Lighthouse + INP budgets in CI, dark mode, error monitoring (Sentry), [Storybook deployed](https://kira-storybook.vercel.app)
 - [ ] **Week 8, Story:** ✅ [case study](docs/CASE_STUDY.md) with a demo GIF, ✅ privacy-respecting analytics + feedback button, ✅ [real-device checklist](docs/DEVICE_TESTING.md); left: run it on a mid-range Android phone and an iPhone
 
 ---
