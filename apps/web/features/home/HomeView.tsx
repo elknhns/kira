@@ -68,7 +68,10 @@ export async function HomeView({ locale }: { locale: AppLocale }) {
         {t("seeAccounts")}
         <ChevronRightIcon width={20} height={20} />
       </Link>
-      <p className="text-center text-xs text-muted">{t("disclaimer")}</p>
+      <p className="text-center text-xs text-muted">
+        {t("disclaimer")}{" "}
+        <Link href="/about" className="font-bold text-primary underline">{t("aboutLink")}</Link>
+      </p>
     </>
   );
 }

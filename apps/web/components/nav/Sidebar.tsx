@@ -39,6 +39,9 @@ export function Sidebar() {
         </ul>
       </nav>
       <div className="mt-auto flex flex-col gap-3 px-2">
+        <Link href="/about" className="flex min-h-11 items-center rounded-sm px-1 text-sm font-semibold text-primary hover:underline">
+          {th("about")}
+        </Link>
         <span className="rounded-input bg-warn-bg px-2.5 py-1.5 text-xs font-bold text-warn-fg">{th("demo")}</span>
         <LanguageSwitch />
       </div>

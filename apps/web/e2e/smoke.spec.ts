@@ -32,6 +32,21 @@ for (const locale of ["id", "en"] as const) {
   }
 }
 
+for (const locale of ["id", "en"] as const) {
+  test(`${locale}/about pitch page renders, links to the demo and passes axe`, async ({ page }) => {
+    const res = await page.goto(`/${locale}/about`);
+    expect(res?.status()).toBe(200);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const wa = page.getByRole("link", { name: locale === "id" ? "Hubungi saya lewat WhatsApp" : "Contact me on WhatsApp" }).first();
+    await expect(wa).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+\?text=/);
+    await expect(page.locator("#src-6")).toBeAttached();
+    await expectNoSeriousA11yIssues(page);
+    await page.getByRole("link", { name: locale === "id" ? "Coba demo langsung" : "Try the live demo" }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}$`));
+  });
+}
+
 test("root redirects to a locale", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/(id|en)$/);
