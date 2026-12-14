@@ -42,7 +42,7 @@ export function Sidebar() {
         <Link href="/about" className="flex min-h-11 items-center rounded-sm px-1 text-sm font-semibold text-primary hover:underline">
           {th("about")}
         </Link>
-        <span className="rounded-input bg-warn-bg px-2.5 py-1.5 text-xs font-bold text-warn-fg">{th("demo")}</span>
+        <span title={th("demo")} className="w-fit rounded-input bg-warn-bg px-2.5 py-1.5 text-xs font-bold text-warn-fg">{th("demoShort")}</span>
         <LanguageSwitch />
       </div>
     </aside>
