@@ -132,6 +132,104 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Cashflow" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/envelopes:
+    get:
+      operationId: listEnvelopes
+      summary: Anggaran sebulan — amplop + saldo + budget + arus riil bulan itu
+      description: >-
+        Belum dialokasikan + Σ saldo amplop selalu sama dengan on_budget_total
+        (Σ saldo rekening on-budget); database menjamin kesamaan ini.
+      parameters:
+        - name: month
+          in: query
+          description: Bulan YYYY-MM. Default bulan berjalan.
+          schema: { type: string, pattern: '^\d{4}-\d{2}$', example: "2026-12" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnvelopeMonthView" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules:
+    get:
+      operationId: listRules
+      summary: Aturan gajian beserta riwayat run terbaru
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{id}/preview:
+    post:
+      operationId: previewRule
+      summary: Dry-run aturan — hitung pembagian tanpa menulis apa pun
+      description: >-
+        Tanpa body, yang dihitung adalah gajian berikutnya: nominal gaji terakhir di akun
+        pemicu, satu bulan setelah tanggalnya. Boleh dipanggil akun demo.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RulePreviewRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RulePreview" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{id}/run:
+    post:
+      operationId: runRule
+      summary: Jalankan aturan untuk satu jurnal gaji (idempoten per trigger_ref)
+      description: >-
+        Run kedua untuk jurnal yang sama mengembalikan run yang sudah ada (`replayed: true`)
+        tanpa menulis apa pun. Akun demo bersifat read-only: selalu 403 DEMO_READ_ONLY.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleRunRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleRun" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/market:
+    get:
+      operationId: getMarket
+      summary: Kurs USD/IDR terbaru dan BI-Rate yang berlaku, masing-masing dengan tanggal & sumber
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarketSnapshot" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/news:
+    get:
+      operationId: listNews
+      summary: Berita keuangan terbaru dari RSS media Indonesia (judul, cuplikan, link sumber)
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 30, default: 6 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NewsList" }
+        default: { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -429,6 +527,183 @@ components:
         links:
           type: array
           items: { $ref: "#/components/schemas/CashflowLink" }
+    EnvelopeKind:
+      type: string
+      enum: [spending, goal]
+    EnvelopeMonth:
+      type: object
+      required: [id, name, kind, balance, budgeted, activity]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/EnvelopeKind" }
+        balance:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Saldo saat ini; negatif berarti amplop jebol.
+        budgeted:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Rencana bulan itu ("0.0000" kalau tidak ada).
+        activity:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Arus riil bulan itu; negatif = terpakai.
+        used:
+          type: string
+          description: Terpakai ÷ budget sebagai pecahan desimal (boleh > 1). Tidak ada kalau budget nol.
+    EnvelopeMonthView:
+      type: object
+      required: [month, unassigned, envelopes_total, on_budget_total, envelopes]
+      properties:
+        month: { type: string, format: date, description: Tanggal 1 bulan itu }
+        unassigned: { $ref: "#/components/schemas/Money" }
+        envelopes_total:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Σ saldo amplop spending & goal.
+        on_budget_total:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Σ saldo rekening on-budget = unassigned + Σ balance amplop.
+        envelopes:
+          type: array
+          items: { $ref: "#/components/schemas/EnvelopeMonth" }
+    RuleActionType:
+      type: string
+      enum: [fund_budgets, allocate_fixed, allocate_pct, allocate_rest_pct]
+      description: >-
+        fund_budgets = isi amplop spending sebesar budget bulan (gajian + month_offset);
+        allocate_fixed = nominal tetap; allocate_pct = persen dari gaji;
+        allocate_rest_pct = persen dari sisa gaji saat aksi rest pertama.
+    RuleAction:
+      type: object
+      required: [type]
+      properties:
+        type: { $ref: "#/components/schemas/RuleActionType" }
+        envelope_id: { type: string, format: uuid }
+        envelope_name: { type: string }
+        amount: { $ref: "#/components/schemas/Money" }
+        pct: { type: string, description: 'Persen 0–100 sebagai string desimal, mis. "40".' }
+        fraction: { type: string, description: 'pct ÷ 100 sebagai pecahan desimal, mis. "0.4000".' }
+        month_offset: { type: integer }
+    RuleRun:
+      type: object
+      required: [id, trigger_ref, status, date, income, allocated, leftover, created_at, replayed]
+      properties:
+        id: { type: string, format: uuid }
+        trigger_ref: { type: string, description: ID jurnal gaji }
+        status: { type: string, enum: [posted, skipped] }
+        date: { type: string, format: date, description: Tanggal gaji }
+        income: { $ref: "#/components/schemas/Money" }
+        allocated: { $ref: "#/components/schemas/Money" }
+        leftover: { $ref: "#/components/schemas/Money" }
+        created_at: { type: string, format: date-time }
+        replayed: { type: boolean, description: "true: run sudah ada sebelumnya; tidak ada yang ditulis ulang" }
+    Rule:
+      type: object
+      required: [id, name, income_account_id, income_account_name, actions, enabled, runs]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        income_account_id: { type: string, format: uuid }
+        income_account_name: { type: string }
+        actions:
+          type: array
+          items: { $ref: "#/components/schemas/RuleAction" }
+        enabled: { type: boolean }
+        runs:
+          type: array
+          description: Run terbaru dulu (maksimal 6).
+          items: { $ref: "#/components/schemas/RuleRun" }
+    RuleList:
+      type: object
+      required: [rules]
+      properties:
+        rules:
+          type: array
+          items: { $ref: "#/components/schemas/Rule" }
+    RulePreviewRequest:
+      type: object
+      properties:
+        income: { $ref: "#/components/schemas/Money" }
+        date: { type: string, format: date }
+    RulePreviewLine:
+      type: object
+      required: [envelope_id, envelope_name, kind, source, requested, amount]
+      properties:
+        envelope_id: { type: string, format: uuid }
+        envelope_name: { type: string }
+        kind: { $ref: "#/components/schemas/EnvelopeKind" }
+        source: { $ref: "#/components/schemas/RuleActionType" }
+        requested:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Yang diminta aksi, dibulatkan ke bawah ke rupiah utuh.
+        amount:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Yang dialokasikan; lebih kecil dari requested kalau gaji tidak cukup.
+    RulePreview:
+      type: object
+      required: [rule_id, basis, income, date, lines, allocated, leftover, short]
+      properties:
+        rule_id: { type: string, format: uuid }
+        basis:
+          type: string
+          enum: [next_payday, custom]
+          description: next_payday = nominal gaji terakhir, satu bulan setelahnya.
+        last_income_date: { type: string, format: date }
+        income: { $ref: "#/components/schemas/Money" }
+        date: { type: string, format: date }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/RulePreviewLine" }
+        allocated: { $ref: "#/components/schemas/Money" }
+        leftover:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Sisa yang tetap di Belum dialokasikan.
+        short:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Total yang diminta tapi tidak terpenuhi karena gaji habis.
+    RuleRunRequest:
+      type: object
+      required: [trigger_ref]
+      properties:
+        trigger_ref: { type: string, format: uuid, description: ID jurnal gaji }
+    FxQuote:
+      type: object
+      required: [rate, rate_date, source]
+      properties:
+        rate: { type: string, description: Rupiah per 1 USD }
+        rate_date: { type: string, format: date }
+        source: { type: string }
+    PolicyRate:
+      type: object
+      required: [rate_pct, effective_date, source_url]
+      properties:
+        rate_pct: { type: string, example: "6.00" }
+        effective_date: { type: string, format: date }
+        source_url: { type: string, format: uri }
+    MarketSnapshot:
+      type: object
+      description: Field yang belum punya data (mis. kurs belum pernah diambil) tidak dikirim.
+      properties:
+        usd_idr: { $ref: "#/components/schemas/FxQuote" }
+        bi_rate: { $ref: "#/components/schemas/PolicyRate" }
+    NewsItem:
+      type: object
+      required: [id, source, url, title, published_at, tags]
+      properties:
+        id: { type: integer, format: int64 }
+        source: { type: string, example: Kontan }
+        url: { type: string, format: uri }
+        title: { type: string }
+        snippet: { type: string, description: Cuplikan pendek dari RSS, bukan isi artikel }
+        published_at: { type: string, format: date-time }
+        tags:
+          type: array
+          items: { type: string }
+    NewsList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/NewsItem" }
     Problem:
       type: object
       required: [type, title, status, code]

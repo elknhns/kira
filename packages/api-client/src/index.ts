@@ -21,6 +21,15 @@ export type SimulationBaseline = Schemas["SimulationBaseline"];
 export type EngineInput = Schemas["EngineInput"];
 /** Nominal desimal sebagai string. Jangan diubah ke number. */
 export type Money = Schemas["Money"];
+export type EnvelopeMonthView = Schemas["EnvelopeMonthView"];
+export type EnvelopeMonth = Schemas["EnvelopeMonth"];
+export type Rule = Schemas["Rule"];
+export type RuleAction = Schemas["RuleAction"];
+export type RuleRun = Schemas["RuleRun"];
+export type RulePreview = Schemas["RulePreview"];
+export type RulePreviewLine = Schemas["RulePreviewLine"];
+export type MarketSnapshot = Schemas["MarketSnapshot"];
+export type NewsItem = Schemas["NewsItem"];
 
 export function createKiraClient(baseUrl: string, init?: { fetch?: typeof fetch; headers?: HeadersInit }) {
   return createClient<paths>({ baseUrl, ...init });

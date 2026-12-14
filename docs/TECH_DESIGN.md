@@ -706,7 +706,7 @@ CREATE TABLE api.idempotency_keys (
 | `GET /v1/goals` · `POST /v1/goals` | Tujuan (amplop `goal`) |
 | `GET /v1/rules` · `POST /v1/rules` | Aturan |
 | `POST /v1/rules/{id}/preview` | **Dry-run**: kembalikan alokasi tanpa posting |
-| `POST /v1/rules/{id}/run` | Jalankan (idempoten per `trigger_ref`) |
+| `POST /v1/rules/{id}/run` | Jalankan (idempoten per `trigger_ref` = id jurnal gaji). Akun demo: 403 `DEMO_READ_ONLY` |
 | `GET /v1/scenarios` · `POST` · `PUT /v1/scenarios/{id}` | Skenario tersimpan |
 | `GET /v1/simulation/baseline` | **Input engine** dari ledger (saldo likuid, arus kas rutin, cicilan, tujuan). Dipakai WASM di browser |
 | `POST /v1/simulation/run` | Jalankan engine native (untuk tool AI) |
@@ -1010,6 +1010,8 @@ flowchart TD
 
 Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang bekerja, jadi logikanya bisa dites.
 
+**Implementasi (minggu 4):** Vercel Schedules hanya bisa memanggil *path* publik, sedangkan Go API privat (tanpa rewrite publik). Jadi jadwal di `vercel.json` memanggil `POST /api/jobs/{fx,news}` di web service; route itu memeriksa `CRON_SECRET` (dikirim Vercel), lalu meneruskan ke `/internal/jobs/*` lewat service binding dengan `JOBS_SECRET`. Tanpa secret, kedua endpoint membalas 404. Lokal/manual: `task jobs:run -- fx news` menulis langsung ke `DATABASE_URL`. USD/IDR disimpan sebagai hitung silang dari kurs EUR ECB dan ditandai begitu (ketentuan ECB). Feed RSS: Kontan (keuangan), detikFinance, ANTARA ekonomi-finansial; yang disimpan hanya judul, cuplikan ≤ 220 karakter tanpa HTML, dan link sumber.
+
 ---
 
 ## 13. Strategi testing
@@ -1045,9 +1047,9 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 - Analytics tanpa cookie untuk sinyal validasi PoC.
 
 ## 16. ADR yang akan ditulis
-1. Ledger double-entry append-only + invarian di database.
-2. Amplop virtual sebagai buku kedua + invarian lintas buku.
-3. Batas desimal vs float.
+1. Ledger double-entry append-only + invarian di database. **Ditulis:** `docs/adr/0001-ledger-double-entry.md`.
+2. Amplop virtual sebagai buku kedua + invarian lintas buku. **Ditulis:** `docs/adr/0002-envelopes-and-payday-rules.md` (termasuk aturan gajian: rencana murni + alokasi idempoten).
+3. Batas desimal vs float. **Ditulis:** `docs/adr/0003-decimal-boundary.md`.
 4. Engine Go → WASM (TinyGo vs Go standar, ukuran terukur). **Ditulis:** `docs/adr/0004-engine-wasm.md` (Go standar tanpa `encoding/json` di WASM, 468 KB brotli).
 4b. Component primitives: shadcn/Radix sebagai fondasi + React Aria untuk input nominal & tanggal (dibanding MUI, Ant Design, Mantine, Headless UI, Ark UI, Base UI).
 5. Arsitektur AI: tool, bukan hitungan LLM; batasan "bukan nasihat investasi".

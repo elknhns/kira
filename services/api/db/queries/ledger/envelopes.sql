@@ -28,3 +28,12 @@ SELECT id FROM ledger.allocation_entries WHERE user_id = $1 AND idempotency_key 
 
 -- name: InsertAllocationPosting :exec
 INSERT INTO ledger.allocation_postings (entry_id, envelope_id, amount) VALUES ($1, $2, $3);
+
+-- name: EnvelopeActivity :many
+-- Arus uang riil per amplop dalam rentang tanggal: hanya cermin jurnal (bukan pindah antar amplop).
+SELECT ap.envelope_id, sum(ap.amount)::numeric(19,4) AS amount
+  FROM ledger.allocation_postings ap
+  JOIN ledger.allocation_entries ae ON ae.id = ap.entry_id
+ WHERE ae.user_id = @user_id AND ae.source = 'mirror'
+   AND ae.entry_date >= @from_date AND ae.entry_date < @to_date
+ GROUP BY ap.envelope_id;

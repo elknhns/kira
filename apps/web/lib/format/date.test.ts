@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatMonthLong, nextDayOfMonth } from "./date";
+import { formatDate, formatInstantDate, formatMonthLong, nextDayOfMonth } from "./date";
 
 describe("formatDate", () => {
   it("does not shift API dates by the viewer's time zone", () => {
@@ -19,5 +19,13 @@ describe("nextDayOfMonth", () => {
 
   it("treats today as still due", () => {
     expect(nextDayOfMonth(13, "2026-12-13")).toBe("2026-12-13");
+  });
+});
+
+describe("formatInstantDate", () => {
+  it("shows the Jakarta calendar date, whatever offset the timestamp carries", () => {
+    // 23:30 UTC on 13 Dec is already 14 Dec in Jakarta (UTC+7).
+    expect(formatInstantDate("2026-12-13T23:30:00Z", "en")).toBe("Dec 14, 2026");
+    expect(formatInstantDate("2026-12-14T06:30:00+07:00", "en")).toBe("Dec 14, 2026");
   });
 });

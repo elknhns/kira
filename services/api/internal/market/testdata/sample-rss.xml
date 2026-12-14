@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Contoh feed</title>
+    <item>
+      <title><![CDATA[BI Rate Naik ke 6%, Cicilan KPR Floating Ikut Naik?]]></title>
+      <link>https://example.com/berita/bi-rate</link>
+      <description><![CDATA[<img src="https://example.com/a.jpg" /> Bank Indonesia menaikkan suku bunga acuan &amp; pasar menanti efeknya ke <b>KPR</b>.]]></description>
+      <pubDate>Wed, 18 Nov 2026 14:30:00 +0700</pubDate>
+    </item>
+    <item>
+      <title>Rupiah menguat tipis</title>
+      <link>https://example.com/berita/rupiah</link>
+      <description>Rupiah menguat tipis</description>
+      <pubDate>Thu, 19 Nov 2026 09:05:00 +0700</pubDate>
+    </item>
+    <item>
+      <title>Tanpa tanggal</title>
+      <link>https://example.com/berita/tanpa-tanggal</link>
+    </item>
+    <item>
+      <title>Link berbahaya</title>
+      <link>javascript:alert(1)</link>
+      <pubDate>Thu, 19 Nov 2026 09:05:00 +0700</pubDate>
+    </item>
+  </channel>
+</rss>

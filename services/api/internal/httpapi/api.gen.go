@@ -4,6 +4,8 @@
 package httpapi
 
 import (
+	"time"
+
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -100,6 +102,84 @@ func (e EntryKind) Valid() bool {
 	case Reversal:
 		return true
 	case Valuation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EnvelopeKind.
+const (
+	EnvelopeKindGoal     EnvelopeKind = "goal"
+	EnvelopeKindSpending EnvelopeKind = "spending"
+)
+
+// Valid indicates whether the value is a known member of the EnvelopeKind enum.
+func (e EnvelopeKind) Valid() bool {
+	switch e {
+	case EnvelopeKindGoal:
+		return true
+	case EnvelopeKindSpending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleActionType.
+const (
+	AllocateFixed   RuleActionType = "allocate_fixed"
+	AllocatePct     RuleActionType = "allocate_pct"
+	AllocateRestPct RuleActionType = "allocate_rest_pct"
+	FundBudgets     RuleActionType = "fund_budgets"
+)
+
+// Valid indicates whether the value is a known member of the RuleActionType enum.
+func (e RuleActionType) Valid() bool {
+	switch e {
+	case AllocateFixed:
+		return true
+	case AllocatePct:
+		return true
+	case AllocateRestPct:
+		return true
+	case FundBudgets:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RulePreviewBasis.
+const (
+	Custom     RulePreviewBasis = "custom"
+	NextPayday RulePreviewBasis = "next_payday"
+)
+
+// Valid indicates whether the value is a known member of the RulePreviewBasis enum.
+func (e RulePreviewBasis) Valid() bool {
+	switch e {
+	case Custom:
+		return true
+	case NextPayday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleRunStatus.
+const (
+	Posted  RuleRunStatus = "posted"
+	Skipped RuleRunStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the RuleRunStatus enum.
+func (e RuleRunStatus) Valid() bool {
+	switch e {
+	case Posted:
+		return true
+	case Skipped:
 		return true
 	default:
 		return false
@@ -336,6 +416,54 @@ type EntryPosting struct {
 	Subtype       string `json:"subtype"`
 }
 
+// EnvelopeKind defines model for EnvelopeKind.
+type EnvelopeKind string
+
+// EnvelopeMonth defines model for EnvelopeMonth.
+type EnvelopeMonth struct {
+	// Activity Arus riil bulan itu; negatif = terpakai.
+	Activity Money `json:"activity"`
+
+	// Balance Saldo saat ini; negatif berarti amplop jebol.
+	Balance Money `json:"balance"`
+
+	// Budgeted Rencana bulan itu ("0.0000" kalau tidak ada).
+	Budgeted Money              `json:"budgeted"`
+	Id       openapi_types.UUID `json:"id"`
+	Kind     EnvelopeKind       `json:"kind"`
+	Name     string             `json:"name"`
+
+	// Used Terpakai ÷ budget sebagai pecahan desimal (boleh > 1). Tidak ada kalau budget nol.
+	Used *string `json:"used,omitempty"`
+}
+
+// EnvelopeMonthView defines model for EnvelopeMonthView.
+type EnvelopeMonthView struct {
+	Envelopes []EnvelopeMonth `json:"envelopes"`
+
+	// EnvelopesTotal Σ saldo amplop spending & goal.
+	EnvelopesTotal Money `json:"envelopes_total"`
+
+	// Month Tanggal 1 bulan itu
+	Month openapi_types.Date `json:"month"`
+
+	// OnBudgetTotal Σ saldo rekening on-budget = unassigned + Σ balance amplop.
+	OnBudgetTotal Money `json:"on_budget_total"`
+
+	// Unassigned Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Unassigned Money `json:"unassigned"`
+}
+
+// FxQuote defines model for FxQuote.
+type FxQuote struct {
+	// Rate Rupiah per 1 USD
+	Rate     string             `json:"rate"`
+	RateDate openapi_types.Date `json:"rate_date"`
+	Source   string             `json:"source"`
+}
+
 // FxRate defines model for FxRate.
 type FxRate struct {
 	Base  Currency `json:"base"`
@@ -405,6 +533,12 @@ type Installment struct {
 	TenorMonths int                `json:"tenor_months"`
 }
 
+// MarketSnapshot Field yang belum punya data (mis. kurs belum pernah diambil) tidak dikirim.
+type MarketSnapshot struct {
+	BiRate *PolicyRate `json:"bi_rate,omitempty"`
+	UsdIdr *FxQuote    `json:"usd_idr,omitempty"`
+}
+
 // Money Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
 //
 // Example: 18345678.0000
@@ -459,6 +593,35 @@ type NetWorthPoint struct {
 	NetWorth Money `json:"net_worth"`
 }
 
+// NewsItem defines model for NewsItem.
+type NewsItem struct {
+	Id          int64     `json:"id"`
+	PublishedAt time.Time `json:"published_at"`
+
+	// Snippet Cuplikan pendek dari RSS
+	Snippet *string `json:"snippet,omitempty"`
+
+	// Source Example: Kontan
+	Source string   `json:"source"`
+	Tags   []string `json:"tags"`
+	Title  string   `json:"title"`
+	Url    string   `json:"url"`
+}
+
+// NewsList defines model for NewsList.
+type NewsList struct {
+	Items []NewsItem `json:"items"`
+}
+
+// PolicyRate defines model for PolicyRate.
+type PolicyRate struct {
+	EffectiveDate openapi_types.Date `json:"effective_date"`
+
+	// RatePct Example: 6.00
+	RatePct   string `json:"rate_pct"`
+	SourceUrl string `json:"source_url"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	// Code Example: ENTRY_UNBALANCED
@@ -469,6 +632,140 @@ type Problem struct {
 
 	// Type Example: about:blank
 	Type string `json:"type"`
+}
+
+// Rule defines model for Rule.
+type Rule struct {
+	Actions           []RuleAction       `json:"actions"`
+	Enabled           bool               `json:"enabled"`
+	Id                openapi_types.UUID `json:"id"`
+	IncomeAccountId   openapi_types.UUID `json:"income_account_id"`
+	IncomeAccountName string             `json:"income_account_name"`
+	Name              string             `json:"name"`
+
+	// Runs Run terbaru dulu (maksimal 6).
+	Runs []RuleRun `json:"runs"`
+}
+
+// RuleAction defines model for RuleAction.
+type RuleAction struct {
+	// Amount Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Amount       *Money              `json:"amount,omitempty"`
+	EnvelopeId   *openapi_types.UUID `json:"envelope_id,omitempty"`
+	EnvelopeName *string             `json:"envelope_name,omitempty"`
+
+	// Fraction pct ÷ 100 sebagai pecahan desimal, mis. "0.4000".
+	Fraction    *string `json:"fraction,omitempty"`
+	MonthOffset *int    `json:"month_offset,omitempty"`
+
+	// Pct Persen 0–100 sebagai string desimal, mis. "40".
+	Pct *string `json:"pct,omitempty"`
+
+	// Type fund_budgets = isi amplop spending sebesar budget bulan (gajian + month_offset); allocate_fixed = nominal tetap; allocate_pct = persen dari gaji; allocate_rest_pct = persen dari sisa gaji saat aksi rest pertama.
+	Type RuleActionType `json:"type"`
+}
+
+// RuleActionType fund_budgets = isi amplop spending sebesar budget bulan (gajian + month_offset); allocate_fixed = nominal tetap; allocate_pct = persen dari gaji; allocate_rest_pct = persen dari sisa gaji saat aksi rest pertama.
+type RuleActionType string
+
+// RuleList defines model for RuleList.
+type RuleList struct {
+	Rules []Rule `json:"rules"`
+}
+
+// RulePreview defines model for RulePreview.
+type RulePreview struct {
+	// Allocated Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Allocated Money `json:"allocated"`
+
+	// Basis next_payday = nominal gaji terakhir, satu bulan setelahnya.
+	Basis RulePreviewBasis   `json:"basis"`
+	Date  openapi_types.Date `json:"date"`
+
+	// Income Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Income         Money               `json:"income"`
+	LastIncomeDate *openapi_types.Date `json:"last_income_date,omitempty"`
+
+	// Leftover Sisa yang tetap di Belum dialokasikan.
+	Leftover Money              `json:"leftover"`
+	Lines    []RulePreviewLine  `json:"lines"`
+	RuleId   openapi_types.UUID `json:"rule_id"`
+
+	// Short Total yang diminta tapi tidak terpenuhi karena gaji habis.
+	Short Money `json:"short"`
+}
+
+// RulePreviewBasis next_payday = nominal gaji terakhir, satu bulan setelahnya.
+type RulePreviewBasis string
+
+// RulePreviewLine defines model for RulePreviewLine.
+type RulePreviewLine struct {
+	// Amount Yang dialokasikan; lebih kecil dari requested kalau gaji tidak cukup.
+	Amount       Money              `json:"amount"`
+	EnvelopeId   openapi_types.UUID `json:"envelope_id"`
+	EnvelopeName string             `json:"envelope_name"`
+	Kind         EnvelopeKind       `json:"kind"`
+
+	// Requested Yang diminta aksi, dibulatkan ke bawah ke rupiah utuh.
+	Requested Money `json:"requested"`
+
+	// Source fund_budgets = isi amplop spending sebesar budget bulan (gajian + month_offset); allocate_fixed = nominal tetap; allocate_pct = persen dari gaji; allocate_rest_pct = persen dari sisa gaji saat aksi rest pertama.
+	Source RuleActionType `json:"source"`
+}
+
+// RulePreviewRequest defines model for RulePreviewRequest.
+type RulePreviewRequest struct {
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// Income Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Income *Money `json:"income,omitempty"`
+}
+
+// RuleRun defines model for RuleRun.
+type RuleRun struct {
+	// Allocated Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Allocated Money     `json:"allocated"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Date Tanggal gaji
+	Date openapi_types.Date `json:"date"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// Income Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Income Money `json:"income"`
+
+	// Leftover Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Leftover Money `json:"leftover"`
+
+	// Replayed true: run sudah ada sebelumnya; tidak ada yang ditulis ulang
+	Replayed bool          `json:"replayed"`
+	Status   RuleRunStatus `json:"status"`
+
+	// TriggerRef ID jurnal gaji
+	TriggerRef string `json:"trigger_ref"`
+}
+
+// RuleRunStatus defines model for RuleRun.Status.
+type RuleRunStatus string
+
+// RuleRunRequest defines model for RuleRunRequest.
+type RuleRunRequest struct {
+	// TriggerRef ID jurnal gaji
+	TriggerRef openapi_types.UUID `json:"trigger_ref"`
 }
 
 // SimulationBaseline defines model for SimulationBaseline.
@@ -511,6 +808,17 @@ type ListEntriesParams struct {
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListEnvelopesParams defines parameters for ListEnvelopes.
+type ListEnvelopesParams struct {
+	// Month Bulan YYYY-MM. Default bulan berjalan.
+	Month *string `form:"month,omitempty" json:"month,omitempty"`
+}
+
+// ListNewsParams defines parameters for ListNews.
+type ListNewsParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetCashflowParams defines parameters for GetCashflow.
 type GetCashflowParams struct {
 	// Month Bulan dalam format YYYY-MM. Default bulan lalu.
@@ -522,3 +830,9 @@ type GetNetWorthParams struct {
 	// Months Jumlah titik akhir bulan sebelum bulan ini.
 	Months *int `form:"months,omitempty" json:"months,omitempty"`
 }
+
+// PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
+type PreviewRuleJSONRequestBody = RulePreviewRequest
+
+// RunRuleJSONRequestBody defines body for RunRule for application/json ContentType.
+type RunRuleJSONRequestBody = RuleRunRequest

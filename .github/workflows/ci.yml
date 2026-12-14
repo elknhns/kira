@@ -89,3 +89,59 @@ jobs:
       - run: pnpm -r typecheck
       - run: pnpm -r test
       - run: pnpm --filter web build
+
+  e2e:
+    # Smoke test MVP: Postgres ber-seed Raka → Go API → Next.js build produksi → Playwright + axe.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: kira
+          POSTGRES_PASSWORD: kira
+          POSTGRES_DB: kira
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kira" --health-interval 2s --health-retries 20
+    env:
+      DATABASE_URL: postgres://kira:kira@localhost:5432/kira?sslmode=disable
+      DEMO_USER_ID: 00000000-0000-4000-8000-00000000a1ca
+      API_BASE_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Migrasi + seed Raka
+        working-directory: services/api
+        run: |
+          go run github.com/pressly/goose/v3/cmd/goose@v3.26.0 -dir db/migrations postgres "$DATABASE_URL" up
+          go run ./cmd/seed
+      - name: Jalankan Go API
+        working-directory: services/api
+        run: |
+          go build -o bin/api ./cmd/api
+          ./bin/api > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8080/healthz && exit 0; sleep 1; done
+          cat api.log; exit 1
+      - run: pnpm install --frozen-lockfile
+      - name: Build + jalankan web
+        run: |
+          pnpm --filter web build
+          pnpm --filter web start > web.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/id && exit 0; sleep 1; done
+          cat web.log; exit 1
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter web e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: apps/web/test-results
+          retention-days: 7

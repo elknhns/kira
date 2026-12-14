@@ -28,5 +28,18 @@
         "service": "web"
       }
     }
-  ]
+  ],
+  "schedules": {
+    "fx-daily": {
+      "schedule": "30 16 * * 1-5",
+      "timezone": "Europe/Berlin",
+      "path": "/api/jobs/fx",
+      "requestMethod": "POST"
+    },
+    "news-hourly": {
+      "schedule": "0 * * * *",
+      "path": "/api/jobs/news",
+      "requestMethod": "POST"
+    }
+  }
 }

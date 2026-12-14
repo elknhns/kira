@@ -34,3 +34,8 @@ export function nextDayOfMonth(day: number, today: string): string {
   const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   return new Date(Date.UTC(y, m, Math.min(day, last))).toISOString().slice(0, 10);
 }
+
+/** Waktu RFC 3339 (mis. terbit berita) sebagai tanggal di Jakarta (WIB), tidak bergantung zona server. */
+export function formatInstantDate(iso: string, locale: AppLocale): string {
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(new Date(iso));
+}

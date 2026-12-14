@@ -12,6 +12,54 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const latestPolicyRate = `-- name: LatestPolicyRate :one
+SELECT effective_date, rate_pct, source_url FROM market.policy_rates
+ WHERE key = $1 AND effective_date <= $2
+ ORDER BY effective_date DESC LIMIT 1
+`
+
+type LatestPolicyRateParams struct {
+	Key           string
+	EffectiveDate time.Time
+}
+
+type LatestPolicyRateRow struct {
+	EffectiveDate time.Time
+	RatePct       decimal.Decimal
+	SourceUrl     string
+}
+
+func (q *Queries) LatestPolicyRate(ctx context.Context, arg LatestPolicyRateParams) (LatestPolicyRateRow, error) {
+	row := q.db.QueryRow(ctx, latestPolicyRate, arg.Key, arg.EffectiveDate)
+	var i LatestPolicyRateRow
+	err := row.Scan(&i.EffectiveDate, &i.RatePct, &i.SourceUrl)
+	return i, err
+}
+
+const latestRate = `-- name: LatestRate :one
+SELECT rate, rate_date, source FROM market.fx_rates
+ WHERE base = $1 AND quote = $2
+ ORDER BY rate_date DESC LIMIT 1
+`
+
+type LatestRateParams struct {
+	Base  string
+	Quote string
+}
+
+type LatestRateRow struct {
+	Rate     decimal.Decimal
+	RateDate time.Time
+	Source   string
+}
+
+func (q *Queries) LatestRate(ctx context.Context, arg LatestRateParams) (LatestRateRow, error) {
+	row := q.db.QueryRow(ctx, latestRate, arg.Base, arg.Quote)
+	var i LatestRateRow
+	err := row.Scan(&i.Rate, &i.RateDate, &i.Source)
+	return i, err
+}
+
 const rateOnOrBefore = `-- name: RateOnOrBefore :one
 SELECT rate, rate_date FROM market.fx_rates
  WHERE base = $1 AND quote = $2 AND rate_date <= $3
@@ -34,6 +82,29 @@ func (q *Queries) RateOnOrBefore(ctx context.Context, arg RateOnOrBeforeParams) 
 	var i RateOnOrBeforeRow
 	err := row.Scan(&i.Rate, &i.RateDate)
 	return i, err
+}
+
+const upsertPolicyRate = `-- name: UpsertPolicyRate :exec
+INSERT INTO market.policy_rates (key, effective_date, rate_pct, source_url)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (key, effective_date) DO UPDATE SET rate_pct = EXCLUDED.rate_pct, source_url = EXCLUDED.source_url
+`
+
+type UpsertPolicyRateParams struct {
+	Key           string
+	EffectiveDate time.Time
+	RatePct       decimal.Decimal
+	SourceUrl     string
+}
+
+func (q *Queries) UpsertPolicyRate(ctx context.Context, arg UpsertPolicyRateParams) error {
+	_, err := q.db.Exec(ctx, upsertPolicyRate,
+		arg.Key,
+		arg.EffectiveDate,
+		arg.RatePct,
+		arg.SourceUrl,
+	)
+	return err
 }
 
 const upsertRate = `-- name: UpsertRate :exec

@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import type { Cashflow, NetWorth } from "@kira/api-client";
+import type { Cashflow, MarketSnapshot, NetWorth, NewsItem } from "@kira/api-client";
 import { Link } from "@/i18n/navigation";
 import { api, unwrap } from "@/lib/api/server";
 import { formatDecimal, formatMoney, formatMoneyCompact, formatPercent, abs, isNegative, type AppLocale } from "@/lib/money";
@@ -9,13 +9,20 @@ import { DataTable } from "@/components/ui/DataTable";
 import { NetWorthChart } from "@/components/charts/NetWorthChart";
 import { CashflowSankey } from "@/components/charts/CashflowSankey";
 import { ChevronRightIcon } from "@/components/icons";
+import { MarketCard, NewsCard } from "./MarketCards";
 
 /** Beranda: kekayaan bersih + tren 12 bulan + ke mana gaji bulan lalu. */
 export async function HomeView({ locale }: { locale: AppLocale }) {
   const t = await getTranslations("Home");
-  let nw: NetWorth, cf: Cashflow;
+  let nw: NetWorth, cf: Cashflow, market: MarketSnapshot | null, news: NewsItem[] | null;
   try {
-    [nw, cf] = await Promise.all([unwrap(api().GET("/v1/reports/net-worth")), unwrap(api().GET("/v1/reports/cashflow"))]);
+    // Data pasar & berita bersifat pelengkap: kalau gagal, Beranda tetap tampil tanpa kartunya.
+    [nw, cf, market, news] = await Promise.all([
+      unwrap(api().GET("/v1/reports/net-worth")),
+      unwrap(api().GET("/v1/reports/cashflow")),
+      unwrap(api().GET("/v1/market")).catch(() => null),
+      unwrap(api().GET("/v1/news", { params: { query: { limit: 5 } } })).then((r) => r.items).catch(() => null),
+    ]);
   } catch {
     return <ErrorNote>{t("loadError")}</ErrorNote>;
   }
@@ -52,8 +59,10 @@ export async function HomeView({ locale }: { locale: AppLocale }) {
         )}
       </section>
 
+      {market && <MarketCard market={market} locale={locale} />}
       <NetWorthCard points={nw.points} locale={locale} />
       <CashflowCard cf={cf} locale={locale} />
+      {news && <NewsCard items={news} locale={locale} />}
 
       <Link href="/accounts" className="flex min-h-12 items-center justify-between rounded-card bg-surface px-5 font-bold text-primary">
         {t("seeAccounts")}

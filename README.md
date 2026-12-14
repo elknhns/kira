@@ -36,7 +36,7 @@ Kira answers them **from your own numbers**. It is built around four pillars:
 |---|---|---|
 | **Record** (ledger) | "What is my net worth? Where does my money go?" | ✅ Live: accounts, transactions, net-worth chart, cash-flow Sankey, credit limits and installments |
 | **Simulate** | "When can I buy a house? What if the market drops?" | ✅ Live: projection engine in WebAssembly, goals, mortgage and market-dip scenarios, nominal vs. real |
-| **Plan** (envelopes and rules) | "Every payday, put 20% into my emergency fund." | 🚧 Week 4: envelope budgets, payday rules with a dry run |
+| **Plan** (envelopes and rules) | "Every payday, put 20% into my emergency fund." | ✅ Live: envelope budgets, a payday rule with a dry run that runs exactly once per salary |
 | **Ask Kira** (AI assistant) | "If I get married next year, how much later is my down payment?" | 🗓️ Weeks 5–6: answers from your data, runs the same engine, replies with live charts |
 
 Everything is local first: IDR and USD, KPR (mortgages), *dana darurat* (emergency fund), THR, paylater, and the 30–35% debt-to-income guidance banks actually use. The whole UI is bilingual from day one (`/id`, `/en`).
@@ -137,6 +137,8 @@ These rules are not left to application code. They are Postgres **constraint tri
 
 **Cost:** more tables and more ceremony per transaction. In exchange, the net-worth chart, the cash-flow Sankey and the simulator baseline are all derived from one source of truth that cannot silently go out of balance.
 
+**Payday rules** sit on top ([ADR 0002](docs/adr/0002-envelopes-and-payday-rules.md)): one pure function computes the split (bills for next month, a fixed investment, then 40/40/20 of the rest into goals, each rounded down to whole rupiah), and both the dry run and the real run call it, so a preview can never disagree with what gets recorded. A unique key on *(rule, salary journal)* plus an idempotency key on the ledger write mean a salary is split exactly once, even if the request is retried halfway. The seeded persona's last eleven paydays were split by this same rule. See also [ADR 0001](docs/adr/0001-ledger-double-entry.md) (ledger) and [ADR 0003](docs/adr/0003-decimal-boundary.md) (decimal boundary).
+
 ### 5. Contract first: OpenAPI generates both sides
 
 `packages/api-spec/openapi.yaml` is written by hand and is the source of truth. `task gen` produces the Go models (oapi-codegen) and a typed TS client (openapi-typescript + openapi-fetch, a few KB at runtime). Handlers stay thin; a renamed field breaks the build on both sides instead of breaking the demo.
@@ -190,6 +192,7 @@ Not yet measured: a mid-range Android phone (week 8), Lighthouse and INP budgets
 - **WASM parity**: every fixture produces byte-identical output in native Go and in WASM under Node.
 - **Reproducible build**: CI rebuilds the WASM and fails on any diff with the committed binary.
 - **Import boundaries**: CI checks that the engine never imports I/O (`net`, `os`, `database/sql`) or the decimal library, so it stays a pure function in both builds.
+- **End-to-end smoke tests**: Playwright opens every page in both languages on a phone and a desktop viewport against a freshly seeded database, runs an axe scan (no serious or critical WCAG 2.1 AA violations allowed), and exercises the budget dry-run and the WASM simulator.
 - **Accessibility**: every chart has a matching data table for screen readers, and controls are labelled in both languages.
 - `task check` runs everything CI runs: gofmt, vet (native and `js/wasm`), Go tests with `-race`, parity, ESLint, type-checking and Vitest.
 
@@ -224,6 +227,8 @@ task dev:web
 | `task engine:build` | Rebuild `engine.wasm` after changing `packages/engine` |
 | `task test:engine` | Engine tests + WASM parity |
 | `task test:api -- ./internal/ledger/...` | One Go module's tests |
+| `task jobs:run -- fx news` | Fetch the real ECB rate and RSS headlines into your database |
+| `task test:e2e` | Playwright + axe smoke tests against a running app |
 | `task check` | Everything CI checks |
 
 ---
@@ -250,12 +255,12 @@ docs/                   PLAN, TECH_DESIGN, ADRs, brand, screenshots
 
 ## Roadmap
 
-The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 1–3 are done.
+The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 1–4 (the MVP) are done.
 
 - [x] **Week 1, Foundation:** monorepo, ledger schema and invariants, OpenAPI → TS client, i18n, seed persona, CI, first deploy
 - [x] **Week 2, Record:** accounts, transactions, credit limits and installments, net-worth chart, cash-flow Sankey, mobile layout
 - [x] **Week 3, Simulate:** Go → WASM engine in a worker, sliders, goals, mortgage and market-dip scenarios, nominal vs. real, parity tests
-- [ ] **Week 4, Plan + home (MVP):** envelope budgets, payday rules with dry run, market ticker and news, axe + Playwright smoke tests
+- [x] **Week 4, Plan + home (MVP):** envelope budgets, payday rules with dry run, ECB rate + BI-Rate ticker and RSS news, axe + Playwright smoke tests
 - [ ] **Week 5, Ask Kira v1:** streaming bilingual chat, read-only tools plus `run_projection`, chart cards in chat, guardrails and usage limits
 - [ ] **Week 6, Ask Kira v2 + Monte Carlo:** financial health check, eval set in CI, fan chart with "probability of reaching your goal"
 - [ ] **Week 7, Craft:** Storybook, visual regression for charts, performance budgets in CI, dark mode, error monitoring

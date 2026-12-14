@@ -33,6 +33,18 @@ tasks:
     cmds:
       - 'go run ./cmd/seed'
 
+  bi-rate:set:
+    desc: Simpan BI-Rate setelah RDG BI (task bi-rate:set -- -pct 6.00 -date 2026-11-18 -url https://www.bi.go.id/...)
+    dir: services/api
+    cmds:
+      - 'go run ./cmd/birate {{.CLI_ARGS}}'
+
+  jobs:run:
+    desc: Ambil kurs ECB dan berita RSS ke DATABASE_URL (task jobs:run -- fx news)
+    dir: services/api
+    cmds:
+      - 'go run ./cmd/jobs {{.CLI_ARGS}}'
+
   dev:api:
     desc: Jalankan Go API di :8080
     dir: services/api
@@ -69,6 +81,11 @@ tasks:
     desc: Test frontend
     cmds:
       - 'pnpm --filter web test {{.CLI_ARGS}}'
+
+  test:e2e:
+    desc: Smoke test Playwright + axe ke app yang sedang jalan (PLAYWRIGHT_BASE_URL, default :3000; lokal tambahkan PLAYWRIGHT_CHANNEL=chrome)
+    cmds:
+      - 'pnpm --filter web e2e {{.CLI_ARGS}}'
 
   check:
     desc: Semua pengecekan yang dijalankan CI

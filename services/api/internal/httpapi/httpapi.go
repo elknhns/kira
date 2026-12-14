@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"kira/services/api/internal/budget"
 	"kira/services/api/internal/credit"
 	"kira/services/api/internal/goals"
 	"kira/services/api/internal/ledger"
@@ -39,7 +40,10 @@ type Deps struct {
 	Reports    *reports.Reports
 	Goals      *goals.Goals
 	Sim        *sim.Sim
+	Budget     *budget.Budget
+	Market     *market.Market
 	DemoUserID uuid.UUID
+	JobsSecret string // kosong = endpoint /internal/jobs mati
 	Now        func() time.Time
 }
 
@@ -65,7 +69,14 @@ func Router(d Deps) http.Handler {
 		r.Get("/simulation/baseline", s.simulationBaseline)
 		r.Get("/reports/net-worth", s.netWorth)
 		r.Get("/reports/cashflow", s.cashflow)
+		r.Get("/envelopes", s.listEnvelopes)
+		r.Get("/rules", s.listRules)
+		r.Post("/rules/{id}/preview", s.previewRule)
+		r.Post("/rules/{id}/run", s.runRule)
+		r.Get("/market", s.getMarket)
+		r.Get("/news", s.listNews)
 	})
+	r.Post("/internal/jobs/{job}", s.runJob)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Endpoint tidak ditemukan", "")
 	})
@@ -188,7 +199,11 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan", "")
 	case errors.Is(err, ledger.ErrAlreadyReversed):
 		writeProblem(w, http.StatusConflict, "ALREADY_REVERSED", "Jurnal sudah dikoreksi", "")
-	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, goals.ErrGoalInvalid), errors.Is(err, errBadParam):
+	case errors.Is(err, errDemoReadOnly):
+		writeProblem(w, http.StatusForbidden, "DEMO_READ_ONLY", "Akun demo hanya-baca", "Dry-run dan simulasi tetap bisa dipakai.")
+	case errors.Is(err, budget.ErrTriggerNotFound):
+		writeProblem(w, http.StatusNotFound, "TRIGGER_NOT_FOUND", "Jurnal gaji tidak ditemukan", "")
+	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, goals.ErrGoalInvalid), errors.Is(err, budget.ErrInvalidRule), errors.Is(err, errBadParam):
 		writeProblem(w, http.StatusBadRequest, "INVALID_REQUEST", "Permintaan tidak valid", err.Error())
 	case errors.Is(err, market.ErrRateUnavailable):
 		writeProblem(w, http.StatusServiceUnavailable, "RATE_UNAVAILABLE", "Kurs belum tersedia", "")

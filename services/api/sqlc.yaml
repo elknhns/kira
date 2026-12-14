@@ -53,3 +53,10 @@ sql:
       go:
         <<: *go
         out: internal/goals/store
+  - engine: postgresql
+    schema: db/migrations
+    queries: db/queries/budget
+    gen:
+      go:
+        <<: *go
+        out: internal/budget/store

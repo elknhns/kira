@@ -21,10 +21,12 @@ type Config struct {
 	// DemoUserID adalah user persona Raka. Selama login belum ada,
 	// semua request dilayani sebagai user ini (read-only).
 	DemoUserID uuid.UUID
+	// JobsSecret melindungi /internal/jobs/* (dipanggil penjadwal). Kosong = endpoint mati.
+	JobsSecret string
 }
 
 func LoadConfig() (Config, error) {
-	cfg := Config{DatabaseURL: os.Getenv("DATABASE_URL"), Addr: os.Getenv("ADDR")}
+	cfg := Config{DatabaseURL: os.Getenv("DATABASE_URL"), Addr: os.Getenv("ADDR"), JobsSecret: os.Getenv("JOBS_SECRET")}
 	if cfg.DatabaseURL == "" {
 		return cfg, errors.New("DATABASE_URL wajib diisi")
 	}

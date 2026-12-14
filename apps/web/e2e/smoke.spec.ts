@@ -1,0 +1,63 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+// Smoke test MVP (PLAN minggu 4): setiap halaman utama terbuka di kedua bahasa dengan data
+// Raka, dan tidak punya pelanggaran aksesibilitas serius/kritis menurut axe.
+
+const PAGES = [
+  { path: "", id: "Kekayaan bersih", en: "Net worth" },
+  { path: "/accounts", id: "Akun", en: "Accounts" },
+  { path: "/accounts?tab=debts", id: "Rasio cicilan", en: "Debt-to-income ratio" },
+  { path: "/simulate", id: "Simulasi", en: "Simulate" },
+  { path: "/budget", id: "Belum dialokasikan", en: "Ready to assign" },
+] as const;
+
+async function expectNoSeriousA11yIssues(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const serious = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(serious.map((v) => `${v.id}: ${v.help} (${v.nodes.length}×)`)).toEqual([]);
+}
+
+for (const locale of ["id", "en"] as const) {
+  for (const p of PAGES) {
+    test(`${locale}${p.path || "/"} renders Raka's data and passes axe`, async ({ page }) => {
+      const res = await page.goto(`/${locale}${p.path}`);
+      expect(res?.status()).toBe(200);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      await expect(page.getByRole("heading", { name: p[locale] }).first()).toBeVisible();
+      // ErrorNote (API gagal). Bukan sekadar role=alert: route announcer Next.js juga memakainya.
+      await expect(page.getByText(/belum bisa dimuat|couldn't load/)).toHaveCount(0);
+      await expectNoSeriousA11yIssues(page);
+    });
+  }
+}
+
+test("root redirects to a locale", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/(id|en)$/);
+});
+
+test("budget dry-run shows the next payday split without writing anything", async ({ page }) => {
+  await page.goto("/en/budget");
+  const unassigned = await page.getByRole("heading", { name: "Ready to assign" }).locator("xpath=following-sibling::p[1]").textContent();
+  await page.getByRole("button", { name: "Dry-run the next payday" }).click();
+  await expect(page.getByRole("heading", { name: "Dry run: nothing has been recorded" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run rule" })).toBeDisabled();
+
+  await page.getByLabel("Try another salary amount").fill("8000000");
+  await page.getByRole("button", { name: "Calculate" }).click();
+  await expect(page.getByText(/short of covering every step/)).toBeVisible();
+
+  // Dry-run tidak mengubah apa pun: saldo Belum dialokasikan tetap sama setelah dimuat ulang.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Ready to assign" }).locator("xpath=following-sibling::p[1]")).toHaveText(unassigned ?? "");
+});
+
+test("simulator runs the WASM engine and reacts to the mortgage scenario", async ({ page }) => {
+  await page.goto("/en/simulate");
+  await page.getByRole("button", { name: /Buy a home/ }).click();
+  await expect(page).toHaveURL(/scenario=kpr/);
+  // Kartu KPR hanya muncul setelah engine WASM di worker mengembalikan hasil skenario.
+  await expect(page.getByText("Mortgage payment (assumed)")).toBeVisible();
+  await expect(page.getByText(/Debt-to-income ratio becomes/)).toBeVisible();
+});

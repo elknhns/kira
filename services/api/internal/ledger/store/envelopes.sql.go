@@ -54,6 +54,47 @@ func (q *Queries) CreateEnvelope(ctx context.Context, arg CreateEnvelopeParams) 
 	return id, err
 }
 
+const envelopeActivity = `-- name: EnvelopeActivity :many
+SELECT ap.envelope_id, sum(ap.amount)::numeric(19,4) AS amount
+  FROM ledger.allocation_postings ap
+  JOIN ledger.allocation_entries ae ON ae.id = ap.entry_id
+ WHERE ae.user_id = $1 AND ae.source = 'mirror'
+   AND ae.entry_date >= $2 AND ae.entry_date < $3
+ GROUP BY ap.envelope_id
+`
+
+type EnvelopeActivityParams struct {
+	UserID   uuid.UUID
+	FromDate time.Time
+	ToDate   time.Time
+}
+
+type EnvelopeActivityRow struct {
+	EnvelopeID uuid.UUID
+	Amount     decimal.Decimal
+}
+
+// Arus uang riil per amplop dalam rentang tanggal: hanya cermin jurnal (bukan pindah antar amplop).
+func (q *Queries) EnvelopeActivity(ctx context.Context, arg EnvelopeActivityParams) ([]EnvelopeActivityRow, error) {
+	rows, err := q.db.Query(ctx, envelopeActivity, arg.UserID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EnvelopeActivityRow
+	for rows.Next() {
+		var i EnvelopeActivityRow
+		if err := rows.Scan(&i.EnvelopeID, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const envelopeOwner = `-- name: EnvelopeOwner :one
 SELECT user_id, kind FROM ledger.envelopes WHERE id = $1 AND archived_at IS NULL
 `

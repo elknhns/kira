@@ -5,7 +5,8 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 ## Struktur
 - `services/api/`: Go API (chi). Satu folder di `internal/` = satu modul dengan kartu di `doc.go` atau komentar package. Baca kartunya dulu, bukan seluruh isi modul.
   - `ledger`: satu-satunya penulis buku jurnal & buku amplop.
-  - `market`: kurs. `credit`: limit & cicilan. `reports`: ringkasan baca-saja.
+  - `budget`: budget bulanan, aturan gajian (dry-run `Preview` = `Run` lewat `MakePlan`). Tidak menulis uang sendiri; memanggil `ledger`.
+  - `market`: kurs ECB, BI-Rate, berita RSS. `credit`: limit & cicilan. `reports`: ringkasan baca-saja.
   - `httpapi`: handler tipis + pemetaan error. `platform`: config, DB, transaksi.
   - `db/migrations` (goose), `db/queries/<modul>` (sqlc → `internal/<modul>/store`).
 - `packages/engine/`: engine simulasi Go murni (kartu di `doc.go`); `cmd/wasm` → `apps/web/public/engine/engine.wasm` (di-commit). Di web: `apps/web/lib/engine` (worker + `useProjection`).
@@ -18,7 +19,9 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - `task gen`: setelah mengubah SQL atau `openapi.yaml`.
 - `task engine:build`: setelah mengubah `packages/engine`; commit `engine.wasm` + `wasm_exec.js`. `task test:engine`: test Go + paritas WASM (`go test -update` bila golden memang berubah).
 - `task test:api -- ./internal/ledger/...`: test satu modul Go (butuh Postgres di :5433).
-- `task db:reset`: database lokal dari nol + seed persona Raka.
+- `task db:reset`: database lokal dari nol + seed persona Raka. `task jobs:run -- fx news`: isi kurs & berita asli.
+- `task bi-rate:set -- -pct … -date … -url …`: setelah RDG BI (BI-Rate diisi manual, bukan scraping).
+- `task test:e2e`: smoke test Playwright + axe ke app yang sedang jalan (lokal: `PLAYWRIGHT_CHANNEL=chrome`).
 - `task check`: semua yang dicek CI.
 
 ## Aturan yang tidak boleh dilanggar

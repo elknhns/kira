@@ -8,5 +8,5 @@ const STYLE: Record<Zone, string> = {
 
 /** Status selalu berupa teks + warna, tidak hanya warna. */
 export function ZoneBadge({ zone, label }: { zone: Zone; label: string }) {
-  return <span className={`w-fit self-start rounded-full px-2.5 py-1 text-xs font-bold ${STYLE[zone]}`}>{label}</span>;
+  return <span className={`w-fit shrink-0 self-start whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${STYLE[zone]}`}>{label}</span>;
 }

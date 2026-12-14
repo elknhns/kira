@@ -160,6 +160,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/envelopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anggaran sebulan — amplop + saldo + budget + arus riil bulan itu
+         * @description Belum dialokasikan + Σ saldo amplop selalu sama dengan on_budget_total (Σ saldo rekening on-budget); database menjamin kesamaan ini.
+         */
+        get: operations["listEnvelopes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aturan gajian beserta riwayat run terbaru */
+        get: operations["listRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry-run aturan — hitung pembagian tanpa menulis apa pun
+         * @description Tanpa body, yang dihitung adalah gajian berikutnya: nominal gaji terakhir di akun pemicu, satu bulan setelah tanggalnya. Boleh dipanggil akun demo.
+         */
+        post: operations["previewRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Jalankan aturan untuk satu jurnal gaji (idempoten per trigger_ref)
+         * @description Run kedua untuk jurnal yang sama mengembalikan run yang sudah ada (`replayed: true`) tanpa menulis apa pun. Akun demo bersifat read-only: selalu 403 DEMO_READ_ONLY.
+         */
+        post: operations["runRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kurs USD/IDR terbaru dan BI-Rate yang berlaku, masing-masing dengan tanggal & sumber */
+        get: operations["getMarket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Berita keuangan terbaru dari RSS media Indonesia (judul, cuplikan, link sumber) */
+        get: operations["listNews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -403,6 +514,167 @@ export interface components {
             nodes: components["schemas"]["CashflowNode"][];
             links: components["schemas"]["CashflowLink"][];
         };
+        /** @enum {string} */
+        EnvelopeKind: "spending" | "goal";
+        EnvelopeMonth: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["EnvelopeKind"];
+            /** @description Saldo saat ini; negatif berarti amplop jebol. */
+            balance: components["schemas"]["Money"];
+            /** @description Rencana bulan itu ("0.0000" kalau tidak ada). */
+            budgeted: components["schemas"]["Money"];
+            /** @description Arus riil bulan itu; negatif = terpakai. */
+            activity: components["schemas"]["Money"];
+            /** @description Terpakai ÷ budget sebagai pecahan desimal (boleh > 1). Tidak ada kalau budget nol. */
+            used?: string;
+        };
+        EnvelopeMonthView: {
+            /**
+             * Format: date
+             * @description Tanggal 1 bulan itu
+             */
+            month: string;
+            unassigned: components["schemas"]["Money"];
+            /** @description Σ saldo amplop spending & goal. */
+            envelopes_total: components["schemas"]["Money"];
+            /** @description Σ saldo rekening on-budget = unassigned + Σ balance amplop. */
+            on_budget_total: components["schemas"]["Money"];
+            envelopes: components["schemas"]["EnvelopeMonth"][];
+        };
+        /**
+         * @description fund_budgets = isi amplop spending sebesar budget bulan (gajian + month_offset); allocate_fixed = nominal tetap; allocate_pct = persen dari gaji; allocate_rest_pct = persen dari sisa gaji saat aksi rest pertama.
+         * @enum {string}
+         */
+        RuleActionType: "fund_budgets" | "allocate_fixed" | "allocate_pct" | "allocate_rest_pct";
+        RuleAction: {
+            type: components["schemas"]["RuleActionType"];
+            /** Format: uuid */
+            envelope_id?: string;
+            envelope_name?: string;
+            amount?: components["schemas"]["Money"];
+            /** @description Persen 0–100 sebagai string desimal, mis. "40". */
+            pct?: string;
+            /** @description pct ÷ 100 sebagai pecahan desimal, mis. "0.4000". */
+            fraction?: string;
+            month_offset?: number;
+        };
+        RuleRun: {
+            /** Format: uuid */
+            id: string;
+            /** @description ID jurnal gaji */
+            trigger_ref: string;
+            /** @enum {string} */
+            status: "posted" | "skipped";
+            /**
+             * Format: date
+             * @description Tanggal gaji
+             */
+            date: string;
+            income: components["schemas"]["Money"];
+            allocated: components["schemas"]["Money"];
+            leftover: components["schemas"]["Money"];
+            /** Format: date-time */
+            created_at: string;
+            /** @description true: run sudah ada sebelumnya; tidak ada yang ditulis ulang */
+            replayed: boolean;
+        };
+        Rule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            income_account_id: string;
+            income_account_name: string;
+            actions: components["schemas"]["RuleAction"][];
+            enabled: boolean;
+            /** @description Run terbaru dulu (maksimal 6). */
+            runs: components["schemas"]["RuleRun"][];
+        };
+        RuleList: {
+            rules: components["schemas"]["Rule"][];
+        };
+        RulePreviewRequest: {
+            income?: components["schemas"]["Money"];
+            /** Format: date */
+            date?: string;
+        };
+        RulePreviewLine: {
+            /** Format: uuid */
+            envelope_id: string;
+            envelope_name: string;
+            kind: components["schemas"]["EnvelopeKind"];
+            source: components["schemas"]["RuleActionType"];
+            /** @description Yang diminta aksi, dibulatkan ke bawah ke rupiah utuh. */
+            requested: components["schemas"]["Money"];
+            /** @description Yang dialokasikan; lebih kecil dari requested kalau gaji tidak cukup. */
+            amount: components["schemas"]["Money"];
+        };
+        RulePreview: {
+            /** Format: uuid */
+            rule_id: string;
+            /**
+             * @description next_payday = nominal gaji terakhir, satu bulan setelahnya.
+             * @enum {string}
+             */
+            basis: "next_payday" | "custom";
+            /** Format: date */
+            last_income_date?: string;
+            income: components["schemas"]["Money"];
+            /** Format: date */
+            date: string;
+            lines: components["schemas"]["RulePreviewLine"][];
+            allocated: components["schemas"]["Money"];
+            /** @description Sisa yang tetap di Belum dialokasikan. */
+            leftover: components["schemas"]["Money"];
+            /** @description Total yang diminta tapi tidak terpenuhi karena gaji habis. */
+            short: components["schemas"]["Money"];
+        };
+        RuleRunRequest: {
+            /**
+             * Format: uuid
+             * @description ID jurnal gaji
+             */
+            trigger_ref: string;
+        };
+        FxQuote: {
+            /** @description Rupiah per 1 USD */
+            rate: string;
+            /** Format: date */
+            rate_date: string;
+            source: string;
+        };
+        PolicyRate: {
+            /** @example 6.00 */
+            rate_pct: string;
+            /** Format: date */
+            effective_date: string;
+            /** Format: uri */
+            source_url: string;
+        };
+        /** @description Field yang belum punya data (mis. kurs belum pernah diambil) tidak dikirim. */
+        MarketSnapshot: {
+            usd_idr?: components["schemas"]["FxQuote"];
+            bi_rate?: components["schemas"]["PolicyRate"];
+        };
+        NewsItem: {
+            /** Format: int64 */
+            id: number;
+            /** @example Kontan */
+            source: string;
+            /** Format: uri */
+            url: string;
+            title: string;
+            /** @description Cuplikan pendek dari RSS */
+            snippet?: string;
+            /** Format: date-time */
+            published_at: string;
+            tags: string[];
+        };
+        NewsList: {
+            items: components["schemas"]["NewsItem"][];
+        };
         Problem: {
             /** @example about:blank */
             type: string;
@@ -629,6 +901,149 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Cashflow"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listEnvelopes: {
+        parameters: {
+            query?: {
+                /** @description Bulan YYYY-MM. Default bulan berjalan. */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeMonthView"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RulePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulePreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    runRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMarket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketSnapshot"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNews: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsList"];
                 };
             };
             default: components["responses"]["Problem"];

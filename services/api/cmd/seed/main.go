@@ -26,8 +26,10 @@ import (
 	"github.com/shopspring/decimal"
 
 	"kira/services/api/internal/app"
+	"kira/services/api/internal/budget"
 	"kira/services/api/internal/credit"
 	"kira/services/api/internal/ledger"
+	"kira/services/api/internal/market"
 	"kira/services/api/internal/platform"
 )
 
@@ -93,15 +95,28 @@ var envelopes = []struct {
 	{"Dana darurat", ledger.EnvelopeGoal}, {"DP rumah", ledger.EnvelopeGoal}, {"Nikah", ledger.EnvelopeGoal},
 }
 
-// Kurs USD/IDR akhir bulan (contoh). Data asli diambil job harian dari ECB (minggu 4).
+// Kurs USD/IDR hari kerja terakhir tiap bulan: kurs referensi ECB, dihitung silang
+// (IDR per EUR ÷ USD per EUR, 6 desimal). Setelah seed, job harian (/internal/jobs/fx)
+// menambah kurs terbaru dengan cara hitung yang sama.
 var rates = []struct {
 	date time.Time
 	rate string
 }{
-	{openingDate, "16080"}, {day(2026, 1, 31), "16150"}, {day(2026, 2, 28), "16220"}, {day(2026, 3, 31), "16310"},
-	{day(2026, 4, 30), "16420"}, {day(2026, 5, 31), "16380"}, {day(2026, 6, 30), "16290"}, {day(2026, 7, 31), "16180"},
-	{day(2026, 8, 31), "16120"}, {day(2026, 9, 30), "16200"}, {day(2026, 10, 31), "16310"}, {day(2026, 11, 30), "16280"},
-	{day(2026, 12, 11), "16250"},
+	{day(2025, 12, 31), "16715.600000"}, {day(2026, 1, 30), "16788.321168"}, {day(2026, 2, 27), "16801.101228"},
+	{day(2026, 3, 31), "16964.898243"}, {day(2026, 4, 30), "17345.701589"}, {day(2026, 5, 29), "17816.248712"},
+	{day(2026, 6, 30), "17903.203440"}, {day(2026, 7, 31), "18052.398781"}, {day(2026, 8, 31), "17710.003449"},
+	{day(2026, 9, 30), "17891.096433"}, {day(2026, 10, 30), "18148.200859"}, {day(2026, 11, 30), "18394.299614"},
+	{day(2026, 12, 11), "18390.896488"},
+}
+
+// BI-Rate yang pernah diumumkan (tanggal = tanggal siaran pers RDG). Perbarui dengan
+// `task bi-rate:set` setelah RDG berikutnya.
+var biRates = []struct {
+	date      time.Time
+	pct, link string
+}{
+	{day(2026, 7, 22), "5.75", "https://www.bi.go.id/id/iru/highlight-news/Pages/BI-Rate-Tetap-5,75-Memperkuat-Stabilitas,-Mendorong-Pertumbuhan-Ekonomi.aspx"},
+	{day(2026, 11, 18), "6.00", "https://www.bi.go.id/id/publikasi/ruang-media/news-release/Pages/sp_2825426.aspx"},
 }
 
 type leg struct {
@@ -109,7 +124,8 @@ type leg struct {
 	amt decimal.Decimal // + debit, − kredit
 }
 
-// step adalah satu langkah rencana: jurnal (legs), pindah amplop (moveTo), atau jurnal balik (reverse).
+// step adalah satu langkah rencana: jurnal (legs), pindah amplop (moveTo), jurnal balik
+// (reverse), atau menjalankan aturan gajian untuk jurnal gaji (runRule).
 type step struct {
 	seq     int
 	date    time.Time
@@ -121,6 +137,7 @@ type step struct {
 	moveTo  string // pindah dana dari Belum dialokasikan ke amplop ini
 	amount  decimal.Decimal
 	reverse string // key jurnal yang dibalik
+	runRule string // key jurnal gaji yang dibagi aturan "Gajian"
 }
 
 type plan struct{ steps []step }
@@ -142,7 +159,7 @@ func (p *plan) valuation(date time.Time, key, desc, acc string, amount decimal.D
 	p.add(step{date: date, key: key, desc: desc, kind: ledger.KindValuation, legs: []leg{{acc, amount}, {"naik", amount.Neg()}}})
 }
 
-// splitGoals membagi sisa uang ke amplop tujuan (dibulatkan ke ribuan; sisa pecahan tetap di Belum dialokasikan).
+// splitGoals membagi saldo awal ke amplop tujuan (dibulatkan ke ribuan; sisa pecahan tetap di Belum dialokasikan).
 func (p *plan) splitGoals(date time.Time, key string, rest decimal.Decimal, dd, dp, nikah string) {
 	k := decimal.NewFromInt(1000)
 	part := func(pct string) decimal.Decimal { return rest.Mul(d(pct)).Div(k).Floor().Mul(k) }
@@ -230,16 +247,10 @@ func buildPlan() plan {
 		p.pay(at(14), mk("langganan"), "Langganan, makan di luar & nonton", "", "hiburan", "kk", kkRegular)
 		p.pay(at(20), mk("makan"), "Makan & GoFood", "Makan", "makan", "gopay", d("1250000"))
 
-		// Gajian tanggal 25: dibagi ke amplop untuk tagihan bulan depan + investasi bulan ini; sisanya ke tujuan.
+		// Gajian tanggal 25 dibagi aturan "Gajian" (lihat payRule): budget tagihan bulan depan,
+		// investasi bulan ini, lalu sisanya ke tujuan.
 		p.add(step{date: at(25), key: mk("gaji"), desc: "Gaji", legs: []leg{{"bca", salary}, {"gaji", salary.Neg()}}})
-		rest := salary
-		for _, b := range bills(m + 1) {
-			p.move(at(25), mk("alloc:"+b.env), b.env, b.amt)
-			rest = rest.Sub(b.amt)
-		}
-		p.move(at(25), mk("alloc:investasi"), "Investasi", d("4000000"))
-		rest = rest.Sub(d("4000000"))
-		p.splitGoals(at(25), mk("alloc"), rest, "0.4", "0.4", "0.2")
+		p.add(step{date: at(25), key: mk("rule"), runRule: mk("gaji")})
 		p.pay(at(26), mk("ke-jago"), "Tabung ke Bank Jago", "", "jago", "bca", d("7000000"))
 		p.pay(at(27), mk("rdpu"), "Top up reksa dana pasar uang", "Investasi", "rdpu", "jago", d("3000000"))
 		p.pay(at(27), mk("emas"), "Beli emas", "Investasi", "emas", "jago", d("1000000"))
@@ -360,7 +371,12 @@ func run(ctx context.Context) error {
 	}
 
 	for _, r := range rates {
-		if err := a.Market.PutRate(ctx, "USD", "IDR", r.date, d(r.rate), "seed"); err != nil {
+		if err := a.Market.PutRate(ctx, "USD", "IDR", r.date, d(r.rate), market.ECBSource); err != nil {
+			return err
+		}
+	}
+	for _, r := range biRates {
+		if err := a.Market.PutPolicyRate(ctx, market.BIRate, r.date, d(r.pct), r.link); err != nil {
 			return err
 		}
 	}
@@ -382,6 +398,27 @@ func run(ctx context.Context) error {
 		envIDs[e.name] = id
 	}
 	unassigned, err := L.UnassignedEnvelope(ctx, user)
+	if err != nil {
+		return err
+	}
+
+	// Budget bulanan amplop tagihan (Jan 2026 – Jan 2027) dan aturan gajian yang membaginya.
+	B := a.Budget
+	for m := 1; m <= 13; m++ {
+		month := day(2026, time.January, 1).AddDate(0, m-1, 0)
+		for _, b := range bills(time.Month(min(m, 12))) {
+			if err := B.SetBudget(ctx, user, envIDs[b.env], month, b.amt); err != nil {
+				return fmt.Errorf("budget %s %s: %w", b.env, month.Format("2006-01"), err)
+			}
+		}
+	}
+	rule, err := B.CreateRule(ctx, user, "Gajian", ids["gaji"], []budget.Action{
+		{Type: budget.FundBudgets, MonthOffset: 1},
+		{Type: budget.AllocateFixed, Envelope: envIDs["Investasi"], Amount: d("4000000")},
+		{Type: budget.AllocateRestPct, Envelope: envIDs["Dana darurat"], Pct: d("40")},
+		{Type: budget.AllocateRestPct, Envelope: envIDs["DP rumah"], Pct: d("40")},
+		{Type: budget.AllocateRestPct, Envelope: envIDs["Nikah"], Pct: d("20")},
+	})
 	if err != nil {
 		return err
 	}
@@ -427,6 +464,8 @@ func run(ctx context.Context) error {
 			err = L.Move(ctx, user, unassigned, envIDs[s.moveTo], s.amount, s.date, key)
 		case s.reverse != "":
 			_, err = L.Reverse(ctx, user, entryIDs[s.reverse], s.date, key)
+		case s.runRule != "":
+			_, err = B.Run(ctx, user, rule, entryIDs[s.runRule])
 		default:
 			ps := make([]ledger.Posting, len(s.legs))
 			for i, l := range s.legs {
