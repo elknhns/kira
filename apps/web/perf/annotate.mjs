@@ -7,14 +7,16 @@ const FILE = ".lighthouseci/assertion-results.json";
 
 /**
  * Satu assertion lhci, mis.:
- * { url: "http://localhost:3000/id", auditId: "largest-contentful-paint", auditProperty: "numericValue",
- *   operator: "<=", expected: 2500, actual: 3712.4, values: [910, 3712.4, ...], level: "error", passed: false }
- * `values` = hasil tiap run; `actual` = nilai yang dinilai (median, sesuai aggregationMethod).
+ * { url: "http://localhost:3000/id", auditId: "largest-contentful-paint", name: "maxNumericValue",
+ *   operator: "<=", expected: 2500, actual: 3756.7, values: [3756.7], level: "error", passed: false }
+ * `auditProperty` hanya ada untuk `categories:*` dan `resource-summary:*`. Dengan
+ * aggregationMethod "median-run", `values` cuma berisi run median; tanpa itu, semua run.
  */
 export function format(r) {
   const unit = unitFor(r);
   const page = new URL(r.url).pathname;
-  const runs = (r.values ?? []).map(unit).join(", ");
+  const values = r.values ?? [];
+  const runs = values.length > 1 ? values.map(unit).join(", ") : "";
   return {
     title: `${page} · ${r.auditId}`,
     message: `${unit(r.actual)} (budget ${r.operator} ${unit(r.expected)})` + (runs ? `. Per run: ${runs}` : ""),
@@ -27,7 +29,7 @@ function unitFor(r) {
   if (r.auditId.startsWith("resource-summary")) return (x) => `${Math.round(x / 1000)} KB`;
   if (r.auditId === "cumulative-layout-shift") return (x) => x.toFixed(3);
   // LCP, TBT, FCP, dst.: milidetik dari Lighthouse.
-  if (r.auditProperty === "numericValue") return (x) => (x >= 1000 ? `${(x / 1000).toFixed(1)} s` : `${Math.round(x)} ms`);
+  if (/NumericValue$/.test(r.name ?? "")) return (x) => (x >= 1000 ? `${(x / 1000).toFixed(1)} s` : `${Math.round(x)} ms`);
   return (x) => String(x);
 }
 
