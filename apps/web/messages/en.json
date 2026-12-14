@@ -6,7 +6,7 @@
   "Header": {
     "tagline": "Money Assistant",
     "demo": "Demo mode · read only",
-    "switchLanguage": "Bahasa Indonesia",
+    "language": "Language",
     "switchLanguageLabel": "Switch language to Bahasa Indonesia",
     "about": "About Kira"
   },

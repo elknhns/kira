@@ -25,8 +25,8 @@ export async function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <div className="flex items-center gap-2">
             <span className="rounded-input bg-warn-bg px-2 py-1 text-[11px] font-bold text-warn-fg">{t("demo")}</span>
-            <Suspense fallback={<span className="size-11" />}>
-              <LanguageSwitch compact />
+            <Suspense fallback={<span className="h-11 w-[86px]" />}>
+              <LanguageSwitch />
             </Suspense>
           </div>
         </header>

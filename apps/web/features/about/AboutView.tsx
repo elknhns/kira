@@ -3,6 +3,8 @@ import Image from "next/image";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { ArrowRightIcon, WhatsAppIcon } from "@/components/icons";
+import { LanguageToggle } from "@/components/nav/LanguageToggle";
+import type { Locale } from "@/i18n/routing";
 
 // Halaman pitch (portofolio): sama dengan desain landing page dan deck. Angka di bagian
 // "Masalah" adalah kutipan statistik bersumber (bukan uang yang dihitung app); sumbernya di bawah.
@@ -85,8 +87,7 @@ function Phone({ src, alt, priority = false }: { src: string; alt: string; prior
 
 export async function AboutView() {
   const t = await getTranslations("About");
-  const th = await getTranslations("Header");
-  const other = (await getLocale()) === "id" ? "en" : "id";
+  const locale = (await getLocale()) as Locale;
 
   const stats = [
     { value: t("statGapValue"), text: t("statGapText"), src: 1 },
@@ -144,10 +145,7 @@ export async function AboutView() {
               <a href="#engineering" className="text-[#cfe9e4] hover:text-white">{t("navEngineering")}</a>
               <a href="#contact" className="text-[#cfe9e4] hover:text-white">{t("navContact")}</a>
             </nav>
-            <Link href="/about" locale={other} lang={other} aria-label={th("switchLanguageLabel")}
-              className="flex min-h-11 items-center rounded-full border border-white/30 px-4 text-sm font-bold hover:border-mint">
-              {th("switchLanguage")}
-            </Link>
+            <LanguageToggle locale={locale} href="/about" dark />
           </div>
           <div className="flex flex-col items-center gap-14 md:flex-row md:items-center">
             <div className="flex min-w-0 flex-1 flex-col gap-7">
