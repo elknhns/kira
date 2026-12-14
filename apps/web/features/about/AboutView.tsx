@@ -65,8 +65,9 @@ function Ctas({ t }: { t: T }) {
 function Phone({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
   return (
     <div className="w-full max-w-[280px] overflow-hidden rounded-[32px] border-8 border-[#0a2b27] bg-[#0a2b27]">
-      <Image src={src} alt={alt} width={750} height={1300} priority={priority}
-        sizes="280px" className="aspect-[750/1300] w-full rounded-[24px] object-cover object-top" />
+      {/* unoptimized: /_next/image belum tersedia di Vercel Services (404); JPG-nya sudah kecil (≤ 90 KB). */}
+      <Image src={src} alt={alt} width={750} height={1300} priority={priority} unoptimized
+        className="aspect-[750/1300] w-full rounded-[24px] object-cover object-top" />
     </div>
   );
 }
