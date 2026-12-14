@@ -56,4 +56,7 @@ Each item: ✅ works, ⚠️ works with a problem (describe it), ❌ broken.
 
 ### Problems found
 
-_None recorded yet._
+| # | Where | Problem | Fix |
+|---|---|---|---|
+| 1 | Ask Kira, feedback dialog | Focusing the text field zoomed the page in (iOS Safari zooms into inputs with a font size under 16 px). | Text fields use 16 px on mobile (`text-base md:text-sm`). The viewport still allows pinch-zoom. |
+| 2 | Ask Kira | Chat content showed through a strip between the sticky input and the bottom navigation while scrolling. | A background layer under the sticky composer now covers the gap down to the navigation. |

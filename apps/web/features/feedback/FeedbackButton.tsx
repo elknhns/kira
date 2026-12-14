@@ -75,7 +75,7 @@ export function FeedbackButton({ className = "" }: { className?: string }) {
               {t("messageLabel")}
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={MAX} rows={4}
                 aria-describedby={`${titleId}-privacy`}
-                className="resize-y rounded-input border border-line bg-bg p-3 text-sm font-normal text-text" />
+                className="resize-y rounded-input border border-line bg-bg p-3 text-base font-normal text-text md:text-sm" />
             </label>
             <p id={`${titleId}-privacy`} className="text-xs text-muted">
               {t("privacy")} <span className="tabular-nums">({message.length}/{MAX})</span>

@@ -119,16 +119,20 @@ function Chat({ locale }: { locale: AppLocale }) {
       </div>
       <p aria-live="polite" className="sr-only">{status === "streaming" ? t("answering") : status === "ready" && messages.length ? t("answered") : ""}</p>
 
+      {/* before: menutup celah antara composer dan navigasi bawah (bottom-24 = 96 px, nav ±64 px)
+          supaya isi chat yang di-scroll tidak terlihat. Di wrapper, bukan di form: lapisan -z-10
+          di dalam form sendiri akan tergambar di atas latar form. */}
+      <div className="sticky bottom-24 z-10 before:pointer-events-none before:absolute before:-inset-x-4 before:top-1/2 before:-bottom-24 before:-z-10 before:bg-bg md:bottom-4 md:before:-bottom-4">
       <form
         onSubmit={(e) => { e.preventDefault(); send(input); }}
-        className="sticky bottom-24 z-10 flex flex-col gap-2 rounded-card border border-line bg-surface p-3 shadow-lg md:bottom-4"
+        className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3 shadow-lg"
       >
         <label htmlFor="kira-input" className="sr-only">{t("inputLabel")}</label>
         <div className="flex items-end gap-2">
           <textarea id="kira-input" rows={1} value={input} maxLength={MAX_INPUT_CHARS} placeholder={t("placeholder")}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }}
-            className="max-h-40 min-h-11 flex-1 resize-none rounded-input border border-line bg-bg px-3 py-2.5 text-sm" />
+            className="max-h-40 min-h-11 flex-1 resize-none rounded-input border border-line bg-bg px-3 py-2.5 text-base md:text-sm" />
           {busy ? (
             <button type="button" onClick={() => void stop()} className="min-h-11 rounded-full border border-line px-4 text-sm font-bold">{t("stop")}</button>
           ) : (
@@ -142,6 +146,7 @@ function Chat({ locale }: { locale: AppLocale }) {
           )}
         </div>
       </form>
+      </div>
     </>
   );
 }
