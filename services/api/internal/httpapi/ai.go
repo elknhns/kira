@@ -29,6 +29,23 @@ func (s *server) runSimulation(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(out)
 }
 
+// runMonteCarlo: seperti runSimulation, untuk engine.MonteCarloJSON.
+func (s *server) runMonteCarlo(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<16))
+	if err != nil {
+		writeError(w, r, fmt.Errorf("%w: body terlalu besar", errBadParam))
+		return
+	}
+	out, err := engine.MonteCarloJSON(body)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(out)
+}
+
 func validClient(c string) error {
 	if len(c) > 64 {
 		return fmt.Errorf("%w: client maksimal 64 karakter", errBadParam)

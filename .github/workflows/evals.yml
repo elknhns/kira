@@ -1,0 +1,70 @@
+name: Eval AI
+
+# Eval asisten Kira ke model sungguhan (TD §8.4): tiap malam dan manual, bukan di setiap push,
+# karena memanggil LLM berbayar. Memakai API key AI Gateway terpisah dengan budget sendiri
+# (secret AI_GATEWAY_EVAL_KEY), jadi tidak memakan kuota atau budget demo.
+on:
+  schedule:
+    - cron: "0 19 * * *" # 02.00 WIB
+  workflow_dispatch:
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.EVALS_NIGHTLY == 'true' }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: kira
+          POSTGRES_PASSWORD: kira
+          POSTGRES_DB: kira
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kira" --health-interval 2s --health-retries 20
+    env:
+      DATABASE_URL: postgres://kira:kira@localhost:5432/kira?sslmode=disable
+      DEMO_USER_ID: 00000000-0000-4000-8000-00000000a1ca
+      API_BASE_URL: http://localhost:8080
+      AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_EVAL_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret tersedia
+        run: test -n "$AI_GATEWAY_API_KEY" || { echo "Tambahkan secret AI_GATEWAY_EVAL_KEY"; exit 1; }
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Migrasi + seed Raka
+        working-directory: services/api
+        run: |
+          go run github.com/pressly/goose/v3/cmd/goose@v3.26.0 -dir db/migrations postgres "$DATABASE_URL" up
+          go run ./cmd/seed
+      - name: Jalankan Go API
+        working-directory: services/api
+        run: |
+          go build -o bin/api ./cmd/api
+          ./bin/api > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8080/healthz && exit 0; sleep 1; done
+          cat api.log; exit 1
+      - run: pnpm install --frozen-lockfile
+      - name: Eval
+        run: pnpm --filter web eval
+      - name: Ringkasan
+        if: always()
+        run: test -f docs/evals.md && cat docs/evals.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evals
+          path: docs/evals.md
+          retention-days: 30

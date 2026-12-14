@@ -20,7 +20,13 @@ export type KprEvent = {
 
 export type MarketDipEvent = { type: "market_dip"; month: Month; drop: number };
 
-export type EngineEvent = KprEvent | MarketDipEvent;
+/** Uang masuk (+) / keluar (−) sekali pada `month`, nilai hari ini (ikut inflasi). */
+export type LumpSumEvent = { type: "lump_sum"; month: Month; amount: number };
+
+/** Tabungan per bulan berubah `amount` mulai `month` selama `months` bulan (0/kosong = sampai akhir). */
+export type MonthlyChangeEvent = { type: "monthly_change"; month: Month; amount: number; months?: number };
+
+export type EngineEvent = KprEvent | MarketDipEvent | LumpSumEvent | MonthlyChangeEvent;
 
 export type ScenarioInput = Omit<EngineInput, "events"> & { events: EngineEvent[] };
 
@@ -44,3 +50,17 @@ export type ProjectionResult = {
   kpr?: KprResult;
   first_shortfall: Month | null;
 };
+
+/** Sama dengan engine.MCResult (packages/engine/montecarlo.go). */
+export type MonteCarloBand = { month: Month; p10: number; p50: number; p90: number; real_p10: number; real_p50: number; real_p90: number };
+export type MonteCarloChance = { probability: number; p50_month: Month | null };
+export type MonteCarloResult = {
+  paths: number;
+  seed: number;
+  volatility: number;
+  bands: MonteCarloBand[];
+  goals: (MonteCarloChance & { id: string })[];
+  kpr?: MonteCarloChance;
+  shortfall_probability: number;
+};
+export type MonteCarloOptions = { input: ScenarioInput; paths: number; seed: number; volatility: number };

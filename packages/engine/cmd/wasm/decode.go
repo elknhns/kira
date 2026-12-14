@@ -11,6 +11,9 @@ import (
 
 // decodeInput memetakan objek JS (bentuk sama dengan JSON engine.Input) ke engine.Input.
 func decodeInput(v js.Value) (engine.Input, error) {
+	if v.Type() != js.TypeObject {
+		return engine.Input{}, errors.New("input harus objek")
+	}
 	start, err := month(v, "start_month")
 	if err != nil {
 		return engine.Input{}, err
@@ -44,7 +47,7 @@ func decodeInput(v js.Value) (engine.Input, error) {
 			Type: engine.EventType(str(x, "type")), Month: m,
 			Price: num(x, "price"), DownPayment: num(x, "down_payment"), Costs: num(x, "costs"),
 			AnnualRate: num(x, "annual_rate"), Years: integer(x, "years"), ReserveGoal: str(x, "reserve_goal"),
-			Drop: num(x, "drop"),
+			Drop: num(x, "drop"), Amount: num(x, "amount"), Months: integer(x, "months"),
 		})
 		return err
 	})

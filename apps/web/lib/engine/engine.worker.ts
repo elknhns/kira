@@ -4,13 +4,17 @@
 // dan mendefinisikan globalThis.Go.
 import * as Comlink from "comlink";
 import "./wasm_exec.js";
-import type { ProjectionResult, ScenarioInput } from "./types";
+import type { MonteCarloOptions, MonteCarloResult, ProjectionResult, ScenarioInput } from "./types";
 
 type GoRuntime = { importObject: WebAssembly.Imports; run(instance: WebAssembly.Instance): Promise<void> };
+type EngineOut = { ok: true; result: string } | { ok: false; error: string };
 type EngineGlobal = typeof globalThis & {
   Go: new () => GoRuntime;
   onKiraEngineReady?: () => void;
-  kiraEngine: { project(input: ScenarioInput): { ok: true; result: string } | { ok: false; error: string } };
+  kiraEngine: {
+    project(input: ScenarioInput): EngineOut;
+    monteCarlo(options: MonteCarloOptions): EngineOut;
+  };
 };
 const g = globalThis as EngineGlobal;
 
@@ -42,6 +46,13 @@ const api = {
       if (!out.ok) throw new Error(out.error);
       return JSON.parse(out.result) as ProjectionResult;
     });
+  },
+  /** Monte Carlo satu skenario (hasil sama untuk seed yang sama, juga di Go native). */
+  async monteCarlo(options: MonteCarloOptions): Promise<MonteCarloResult> {
+    await load();
+    const out = g.kiraEngine.monteCarlo(options);
+    if (!out.ok) throw new Error(out.error);
+    return JSON.parse(out.result) as MonteCarloResult;
   },
 };
 

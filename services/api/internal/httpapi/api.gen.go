@@ -126,6 +126,48 @@ func (e EnvelopeKind) Valid() bool {
 	}
 }
 
+// Defines values for HealthCheckId.
+const (
+	CreditUtilization HealthCheckId = "credit_utilization"
+	EmergencyFund     HealthCheckId = "emergency_fund"
+	InstallmentRatio  HealthCheckId = "installment_ratio"
+	SavingsRate       HealthCheckId = "savings_rate"
+)
+
+// Valid indicates whether the value is a known member of the HealthCheckId enum.
+func (e HealthCheckId) Valid() bool {
+	switch e {
+	case CreditUtilization:
+		return true
+	case EmergencyFund:
+		return true
+	case InstallmentRatio:
+		return true
+	case SavingsRate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthCheckUnit.
+const (
+	Months HealthCheckUnit = "months"
+	Ratio  HealthCheckUnit = "ratio"
+)
+
+// Valid indicates whether the value is a known member of the HealthCheckUnit enum.
+func (e HealthCheckUnit) Valid() bool {
+	switch e {
+	case Months:
+		return true
+	case Ratio:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RuleActionType.
 const (
 	AllocateFixed   RuleActionType = "allocate_fixed"
@@ -484,6 +526,15 @@ type EnvelopeMonthView struct {
 	Unassigned Money `json:"unassigned"`
 }
 
+// FinancialHealth defines model for FinancialHealth.
+type FinancialHealth struct {
+	AsOf   openapi_types.Date `json:"as_of"`
+	Checks []HealthCheck      `json:"checks"`
+
+	// Currency Example: IDR
+	Currency string `json:"currency"`
+}
+
 // FxQuote defines model for FxQuote.
 type FxQuote struct {
 	// Rate Rupiah per 1 USD
@@ -543,6 +594,34 @@ type Health struct {
 	Status string `json:"status"`
 }
 
+// HealthCheck defines model for HealthCheck.
+type HealthCheck struct {
+	// Denominator Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Denominator    Money         `json:"denominator"`
+	HigherIsBetter bool          `json:"higher_is_better"`
+	Id             HealthCheckId `json:"id"`
+
+	// Numerator Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Numerator   Money           `json:"numerator"`
+	OkThreshold string          `json:"ok_threshold"`
+	Unit        HealthCheckUnit `json:"unit"`
+
+	// Value numerator ÷ denominator (4 desimal); null bila belum ada data.
+	Value         *string `json:"value"`
+	WarnThreshold string  `json:"warn_threshold"`
+	Zone          *Zone   `json:"zone"`
+}
+
+// HealthCheckId defines model for HealthCheck.Id.
+type HealthCheckId string
+
+// HealthCheckUnit defines model for HealthCheck.Unit.
+type HealthCheckUnit string
+
 // Installment defines model for Installment.
 type Installment struct {
 	AccountId openapi_types.UUID `json:"account_id"`
@@ -592,6 +671,48 @@ type MarketSnapshot struct {
 //
 // Example: 18345678.0000
 type Money = string
+
+// MonteCarloBand defines model for MonteCarloBand.
+type MonteCarloBand struct {
+	Month   string  `json:"month"`
+	P10     float64 `json:"p10"`
+	P50     float64 `json:"p50"`
+	P90     float64 `json:"p90"`
+	RealP10 float64 `json:"real_p10"`
+	RealP50 float64 `json:"real_p50"`
+	RealP90 float64 `json:"real_p90"`
+}
+
+// MonteCarloChance defines model for MonteCarloChance.
+type MonteCarloChance struct {
+	Id       *string `json:"id,omitempty"`
+	P50Month *string `json:"p50_month"`
+
+	// Probability Pecahan jalur (0..1)
+	Probability float64 `json:"probability"`
+}
+
+// MonteCarloInput Sama dengan engine.MCInput.
+type MonteCarloInput struct {
+	// Input Sama dengan engine.Input di packages/engine. Persen sebagai pecahan (0.06 = 6%).
+	Input EngineInput `json:"input"`
+	Paths int         `json:"paths"`
+	Seed  int         `json:"seed"`
+
+	// Volatility Simpangan baku return tahunan (pecahan)
+	Volatility float64 `json:"volatility"`
+}
+
+// MonteCarloResult Sama dengan engine.MCResult (packages/engine/montecarlo.go).
+type MonteCarloResult struct {
+	Bands                []MonteCarloBand   `json:"bands"`
+	Goals                []MonteCarloChance `json:"goals"`
+	Kpr                  *MonteCarloChance  `json:"kpr,omitempty"`
+	Paths                int                `json:"paths"`
+	Seed                 int                `json:"seed"`
+	ShortfallProbability float64            `json:"shortfall_probability"`
+	Volatility           float64            `json:"volatility"`
+}
 
 // NetWorth defines model for NetWorth.
 type NetWorth struct {
@@ -906,6 +1027,9 @@ type PreviewRuleJSONRequestBody = RulePreviewRequest
 
 // RunRuleJSONRequestBody defines body for RunRule for application/json ContentType.
 type RunRuleJSONRequestBody = RuleRunRequest
+
+// RunMonteCarloJSONRequestBody defines body for RunMonteCarlo for application/json ContentType.
+type RunMonteCarloJSONRequestBody = MonteCarloInput
 
 // RunSimulationJSONRequestBody defines body for RunSimulation for application/json ContentType.
 type RunSimulationJSONRequestBody = EngineInput

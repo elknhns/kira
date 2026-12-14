@@ -38,8 +38,10 @@ type Goal struct {
 type EventType string
 
 const (
-	EventKPR       EventType = "kpr"
-	EventMarketDip EventType = "market_dip"
+	EventKPR           EventType = "kpr"
+	EventMarketDip     EventType = "market_dip"
+	EventLumpSum       EventType = "lump_sum"
+	EventMonthlyChange EventType = "monthly_change"
 )
 
 // Event mengubah jalur proyeksi. Field yang dipakai tergantung Type.
@@ -58,6 +60,13 @@ type Event struct {
 
 	// market_dip: saldo turun Drop (pecahan) pada Month.
 	Drop float64 `json:"drop,omitempty"`
+
+	// lump_sum: uang masuk (+) atau keluar (−) sekali pada Month, mis. biaya pernikahan.
+	// monthly_change: tabungan per bulan berubah sebesar Amount mulai Month, selama Months bulan
+	// (0 = sampai akhir horizon), mis. biaya rumah tangga baru atau tanggungan orang tua.
+	// Amount dalam nilai hari ini dan ikut inflasi.
+	Amount float64 `json:"amount,omitempty"`
+	Months int     `json:"months,omitempty"`
 }
 
 type Point struct {
@@ -119,6 +128,14 @@ func (in Input) validate() error {
 			if e.Month == nil || e.Drop <= 0 || e.Drop >= 1 {
 				return invalid("market_dip butuh month dan drop 0..1")
 			}
+		case EventLumpSum:
+			if e.Month == nil || e.Amount == 0 {
+				return invalid("lump_sum butuh month dan amount bukan nol")
+			}
+		case EventMonthlyChange:
+			if e.Month == nil || e.Amount == 0 || e.Months < 0 {
+				return invalid("monthly_change butuh month, amount bukan nol, dan months ≥ 0")
+			}
 		default:
 			return invalid("jenis event " + strconv.Quote(string(e.Type)) + " tidak dikenal")
 		}
@@ -147,16 +164,30 @@ func Project(in Input) (Result, error) {
 	if err := in.validate(); err != nil {
 		return Result{}, err
 	}
+	res := simulate(in, nil)
+	round(&res)
+	return res, nil
+}
+
+// simulate menjalankan satu jalur. rets berisi return per bulan (indeks 0 = bulan ke-1);
+// nil = return tetap AnnualReturn (proyeksi biasa). Input harus sudah divalidasi.
+func simulate(in Input, rets []float64) Result {
 	ret, inf := monthlyRate(in.AnnualReturn), monthlyRate(in.Inflation)
 
 	var kpr *Event
 	dips := map[Month]float64{}
+	lumps := map[Month]float64{}
+	var changes []Event
 	for i := range in.Events {
 		switch e := &in.Events[i]; e.Type {
 		case EventKPR:
 			kpr = e
 		case EventMarketDip:
 			dips[*e.Month] = e.Drop
+		case EventLumpSum:
+			lumps[*e.Month] += e.Amount
+		case EventMonthlyChange:
+			changes = append(changes, *e)
 		}
 	}
 
@@ -221,14 +252,26 @@ func Project(in Input) (Result, error) {
 				saving += inst.Monthly // cicilan sudah lunas: nominalnya kembali jadi tabungan
 			}
 		}
+		for _, c := range changes {
+			if m >= *c.Month && (c.Months == 0 || m < *c.Month+Month(c.Months)) {
+				saving += c.Amount * index
+			}
+		}
 		if kprLeft > 0 {
 			saving -= kprRes.Monthly
 			kprRes.MonthsPaid++
 			kprLeft--
 		}
-		balance = balance*(1+ret) + saving
+		r := ret
+		if rets != nil {
+			r = rets[k-1]
+		}
+		balance = balance*(1+r) + saving
 		if d, ok := dips[m]; ok {
 			balance *= 1 - d
+		}
+		if a, ok := lumps[m]; ok {
+			balance += a * index
 		}
 		checkGoals(m) // sebelum uang muka KPR keluar: tujuan DP tercapai di bulan rumah dibeli
 
@@ -261,8 +304,7 @@ func Project(in Input) (Result, error) {
 			res.Goals[i].Target = targetAt(g)
 		}
 	}
-	round(&res)
-	return res, nil
+	return res
 }
 
 // round membulatkan semua nominal ke rupiah supaya JSON native & WASM identik dan mudah dibaca.

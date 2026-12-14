@@ -78,6 +78,21 @@ test("simulator runs the WASM engine and reacts to the mortgage scenario", async
   await expect(page.getByText(/Debt-to-income ratio becomes/)).toBeVisible();
 });
 
+test("simulator shows Monte Carlo chances for life scenarios and passes axe", async ({ page }) => {
+  await page.goto("/id/simulate?scenario=wedding,parents&risk=high");
+  const card = page.getByRole("region", { name: "Kalau pasar naik-turun" });
+  // Fan chart & peluang muncul setelah 1.000 jalur Monte Carlo selesai di worker WASM.
+  await expect(card.getByRole("img", { name: /Rentang dana likuid 10 tahun lagi/ })).toBeVisible();
+  await expect(card.getByText(/Peluang tercapai sebelum/).first()).toBeVisible();
+  await expect(card.getByRole("button", { name: /Bergejolak/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Menikah/ })).toHaveAttribute("aria-pressed", "true");
+  await card.getByRole("button", { name: /Tenang/ }).click();
+  await expect(page).not.toHaveURL(/risk=high/);
+  await expect(page).toHaveURL(/risk=low/);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+});
+
 // Asisten Kira tanpa LLM: /api/chat dibalas stream UI-message tiruan (protokol AI SDK) berisi
 // kartu proyeksi dari engine asli (fixture) dan hasil pemeriksa angka. Yang diuji: persetujuan,
 // prompt awal, kartu generative UI, tautan "Buka di Simulator", peringatan angka, dan axe.

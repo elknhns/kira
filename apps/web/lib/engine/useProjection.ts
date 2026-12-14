@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Comlink from "comlink";
 import type { EngineApi } from "./engine.worker";
-import type { ProjectionResult, ScenarioInput } from "./types";
+import type { MonteCarloOptions, MonteCarloResult, ProjectionResult, ScenarioInput } from "./types";
 
 let shared: Comlink.Remote<EngineApi> | undefined;
 
@@ -17,30 +17,35 @@ function getEngine(): Comlink.Remote<EngineApi> {
   return shared;
 }
 
-export type ProjectionState =
+export type EngineState<T> =
   | { status: "loading"; results?: undefined; error?: undefined }
-  | { status: "ready"; results: ProjectionResult[]; error?: undefined }
-  | { status: "error"; results?: ProjectionResult[]; error: string };
+  | { status: "ready"; results: T; error?: undefined }
+  | { status: "error"; results?: T; error: string };
 
 /**
- * Jalankan skenario di Web Worker. Saat slider digeser cepat, hanya satu permintaan yang
- * berjalan; permintaan berikutnya menunggu dan yang sudah usang dibuang (latest wins),
- * jadi antrean tidak menumpuk dan grafik selalu menampilkan input terbaru.
+ * Jalankan pekerjaan engine di Web Worker. Saat input berubah cepat (slider), hanya satu
+ * permintaan yang berjalan; permintaan berikutnya menunggu dan yang sudah usang dibuang
+ * (latest wins), jadi antrean tidak menumpuk dan hasil selalu untuk input terbaru.
+ * `args` null = jangan jalankan apa-apa.
  */
-export function useProjection(inputs: ScenarioInput[]): ProjectionState {
-  const [state, setState] = useState<ProjectionState>({ status: "loading" });
+function useEngineTask<A, T>(args: A | null, run: (engine: Comlink.Remote<EngineApi>, args: A) => Promise<T>): EngineState<T> {
+  const [state, setState] = useState<EngineState<T>>({ status: "loading" });
   const busy = useRef(false);
-  const pending = useRef<ScenarioInput[] | null>(null);
+  const pending = useRef<A | null>(null);
   const latest = useRef(0);
-  const key = JSON.stringify(inputs);
+  const runRef = useRef(run);
+  useEffect(() => {
+    runRef.current = run;
+  });
+  const key = args === null ? null : JSON.stringify(args);
 
   useEffect(() => {
+    if (key === null) return;
     const id = ++latest.current;
-    const run = async (batch: ScenarioInput[], batchId: number) => {
-      const remote = getEngine();
+    const exec = async (batch: A, batchId: number) => {
       busy.current = true;
       try {
-        const results = await remote.project(batch);
+        const results = await runRef.current(getEngine(), batch);
         if (batchId === latest.current) setState({ status: "ready", results });
       } catch (err) {
         if (batchId === latest.current) {
@@ -50,13 +55,25 @@ export function useProjection(inputs: ScenarioInput[]): ProjectionState {
         busy.current = false;
         const next = pending.current;
         pending.current = null;
-        if (next) void run(next, latest.current);
+        if (next) void exec(next, latest.current);
       }
     };
-    const batch = JSON.parse(key) as ScenarioInput[];
+    const batch = JSON.parse(key) as A;
     if (busy.current) pending.current = batch;
-    else void run(batch, id);
+    else void exec(batch, id);
   }, [key]);
 
   return state;
+}
+
+export type ProjectionState = EngineState<ProjectionResult[]>;
+
+/** Proyeksi beberapa skenario sekaligus (mis. baseline + skenario). */
+export function useProjection(inputs: ScenarioInput[]): ProjectionState {
+  return useEngineTask(inputs, (engine, batch) => engine.project(batch));
+}
+
+/** Monte Carlo satu skenario; null = tidak dijalankan. */
+export function useMonteCarlo(options: MonteCarloOptions | null): EngineState<MonteCarloResult> {
+  return useEngineTask(options, (engine, opts) => engine.monteCarlo(opts));
 }

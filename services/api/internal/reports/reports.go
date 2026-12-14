@@ -1,6 +1,6 @@
 // Package reports membuat ringkasan baca-saja untuk UI dan AI. Tidak menulis apa pun.
 //
-// Antarmuka: New, NetWorth, NetWorthSeries, Cashflow, Debts.
+// Antarmuka: New, NetWorth, NetWorthSeries, Cashflow, Debts, Health (cek kesehatan, lihat health.go).
 // Aturan: semua nilai dikonversi ke IDR memakai kurs terakhir pada atau sebelum tanggal laporan.
 // Rasio cicilan = Σ cicilan aktif per bulan ÷ rata-rata gaji 3 bulan penuh terakhir;
 // zona: < 30% aman, 30–35% waspada, ≥ 35% bahaya (batas yang umum dipakai bank untuk KPR).

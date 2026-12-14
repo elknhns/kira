@@ -3,15 +3,19 @@
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { SimulationBaseline } from "@kira/api-client";
+import { FanChart } from "@/components/charts/FanChart";
 import { ProjectionChart, type ProjectionMarker, type ProjectionSeries } from "@/components/charts/ProjectionChart";
 import { Card, PageTitle } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
 import { Meter } from "@/components/ui/Meter";
 import { Slider } from "@/components/ui/Slider";
 import { useSimParams, type View } from "@/lib/engine/params";
-import { DIP_PRESET, KPR_PRESET, SAVING_STEP, buildInputs, defaultSaving as defaultSavingOf, monthsBetween, ratioZone, type ScenarioId } from "@/lib/engine/scenarios";
-import type { ProjectionResult } from "@/lib/engine/types";
-import { useProjection } from "@/lib/engine/useProjection";
+import {
+  DIP_PRESET, KPR_PRESET, MC_PATHS, PARENTS_PRESET, RISKS, RISK_VOLATILITY, SAVING_STEP, WEDDING_PRESET, addMonths, buildInputs,
+  defaultSaving as defaultSavingOf, monteCarloOptions, monthsBetween, ratioZone, type Risk, type ScenarioId,
+} from "@/lib/engine/scenarios";
+import type { ProjectionResult, ScenarioInput } from "@/lib/engine/types";
+import { useMonteCarlo, useProjection } from "@/lib/engine/useProjection";
 import { formatDate, formatMonthLong } from "@/lib/format/date";
 import { formatMoney, formatMoneyCompact, formatPercent, type AppLocale } from "@/lib/money";
 
@@ -38,9 +42,14 @@ export function SimulatorView({ baseline, locale }: { baseline: SimulationBaseli
   const scenarios = params.scenario;
   const view = params.view;
 
+  const { wedding_month: weddingMonth, wedding_cost: weddingCost, parents_monthly: parentsMonthly } = params;
+  const overrides = useMemo(
+    () => ({ weddingMonth: weddingMonth ?? undefined, weddingCost: weddingCost ?? undefined, parentsMonthly: parentsMonthly ?? undefined }),
+    [weddingMonth, weddingCost, parentsMonthly],
+  );
   const inputs = useMemo(
-    () => buildInputs(base, { saving, annualReturn, inflation, scenarios }),
-    [base, saving, annualReturn, inflation, scenarios],
+    () => buildInputs(base, { saving, annualReturn, inflation, scenarios }, overrides),
+    [base, saving, annualReturn, inflation, scenarios, overrides],
   );
   const projection = useProjection(inputs);
   const [baseResult, scenarioResult] = projection.results ?? [];
@@ -97,11 +106,23 @@ export function SimulatorView({ baseline, locale }: { baseline: SimulationBaseli
           <ScenarioToggle pressed={scenarios.includes("dip")} onToggle={() => toggleScenario("dip")}
             title={t("dip", { drop: fmt.pct(DIP_PRESET.drop, 0), year: DIP_PRESET.month.slice(0, 4) })}
             desc={t("dipDesc", { drop: fmt.pct(DIP_PRESET.drop, 0), month: formatMonthLong(DIP_PRESET.month, locale) })} />
-          <p className="px-1 text-xs text-muted">{t("moreSoon")}</p>
+          <ScenarioToggle pressed={scenarios.includes("wedding")} onToggle={() => toggleScenario("wedding")} title={t("wedding")}
+            desc={t("weddingDesc", {
+              cost: fmt.compact(overrides.weddingCost ?? WEDDING_PRESET.cost),
+              month: formatMonthLong(overrides.weddingMonth ?? addMonths(base.start_month, WEDDING_PRESET.monthsFromStart), locale),
+              extra: fmt.compact(WEDDING_PRESET.monthlyExtra),
+            })} />
+          <ScenarioToggle pressed={scenarios.includes("parents")} onToggle={() => toggleScenario("parents")} title={t("parents")}
+            desc={t("parentsDesc", { amount: fmt.compact(overrides.parentsMonthly ?? PARENTS_PRESET.monthly, 1) })} />
         </div>
       </Card>
 
       {main?.kpr && <KprCard kpr={main.kpr} years={years} locale={locale} />}
+
+      {main && (
+        <MonteCarloCard input={inputs[inputs.length - 1]} expected={main} baseline={baseline} risk={params.risk}
+          onRisk={(r) => void setParams({ risk: r })} view={view} years={years} locale={locale} />
+      )}
 
       <Card aria-labelledby="assume-title" className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
@@ -340,5 +361,92 @@ function ShareButton() {
     <button type="button" onClick={() => void share()} className="flex min-h-11 shrink-0 items-center rounded-full border border-primary px-4 text-sm font-bold text-primary">
       <span aria-live="polite">{copied ? t("copied") : t("share")}</span>
     </button>
+  );
+}
+
+function MonteCarloCard({ input, expected, baseline, risk, onRisk, view, years, locale }: {
+  input: ScenarioInput;
+  expected: ProjectionResult;
+  baseline: SimulationBaseline;
+  risk: Risk;
+  onRisk: (r: Risk) => void;
+  view: View;
+  years: number;
+  locale: AppLocale;
+}) {
+  const t = useTranslations("Simulate");
+  const tc = useTranslations("Charts");
+  const fmt = useMoney(locale);
+  const options = useMemo(() => monteCarloOptions(input, risk), [input, risk]);
+  const mc = useMonteCarlo(options);
+  const r = mc.results;
+  const real = view === "real";
+  const bands = r?.bands.map((b) => (real ? { p10: b.real_p10, p50: b.real_p50, p90: b.real_p90 } : b));
+  const labels = { p10: t("mcP10"), p50: t("mcMedian"), p90: t("mcP90"), expected: t("mcExpected") };
+  const chance = (p: number) => fmt.pct(p, 0);
+
+  return (
+    <Card aria-labelledby="mc-title" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h2 id="mc-title" className="font-extrabold">{t("mcTitle")}</h2>
+        <p className="text-sm text-muted">{t("mcSubtitle", { paths: MC_PATHS.toLocaleString(locale === "id" ? "id-ID" : "en-US"), ret: fmt.pct(input.annual_return) })}</p>
+      </div>
+      <div role="group" aria-label={t("mcRisk")} className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-bold">{t("mcRisk")}</span>
+        <div className="flex rounded-full bg-bg p-1 font-bold">
+          {RISKS.map((k) => (
+            <button key={k} type="button" aria-pressed={risk === k} onClick={() => onRisk(k)}
+              className={`min-h-9 rounded-full px-3 ${risk === k ? "bg-surface text-text shadow-sm" : "text-muted"}`}>
+              {t(`risk_${k}`, { vol: fmt.pct(RISK_VOLATILITY[k], 0) })}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {r && bands ? (
+        <>
+          <ul className="flex flex-wrap gap-4 text-xs text-muted" aria-hidden>
+            <li className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm bg-primary/20" />{t("mcBand")}</li>
+            <li className="flex items-center gap-1.5"><span className="h-0.5 w-5 bg-primary" />{t("mcMedian")}</li>
+            <li className="flex items-center gap-1.5"><span className="h-0 w-5 border-t-2 border-dashed border-baseline" />{t("mcExpected")}</li>
+          </ul>
+          <FanChart months={r.bands.map((b) => b.month)} bands={bands} expected={expected.points.map((p) => p[view])} labels={labels} locale={locale}
+            ariaLabel={t("mcAria", {
+              years, low: fmt.full(bands[bands.length - 1].p10), high: fmt.full(bands[bands.length - 1].p90), mid: fmt.full(bands[bands.length - 1].p50),
+            })} />
+          <ul className="flex flex-col divide-y divide-line" aria-live="polite">
+            {baseline.goals.map((g, i) => {
+              const c = r.goals[i];
+              if (!c) return null;
+              const by = g.target_date ? t("mcGoalBy", { target: fmt.month(g.target_date.slice(0, 7)) }) : t("mcGoalWithin", { years });
+              return (
+                <li key={g.id} className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-bold">{g.name}</span>
+                    <span className="tabular font-extrabold">{chance(c.probability)}</span>
+                  </div>
+                  <Meter fraction={String(c.probability)} label={`${g.name}: ${t("mcChance", { pct: chance(c.probability), by })}`} />
+                  <p className="text-xs text-muted">
+                    {t("mcChance", { pct: chance(c.probability), by })}
+                    {c.p50_month && ` · ${t("mcMedianMonth", { month: formatMonthLong(c.p50_month, locale) })}`}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+          {r.kpr && <p className="rounded-input bg-bg p-3 text-sm">{t("mcKpr", { pct: chance(r.kpr.probability), years })}</p>}
+          {r.shortfall_probability > 0 && (
+            <p role="alert" className="rounded-input bg-danger-bg p-3 text-sm text-danger">{t("mcShortfall", { pct: chance(r.shortfall_probability) })}</p>
+          )}
+          <DataTable summary={tc("viewTable")} caption={t("mcTitle")} head={[t("tableYear"), t("mcP10"), t("mcMedian"), t("mcP90")]}
+            rows={bands.filter((_, i) => i % 12 === 0).map((b, k) => [r.bands[k * 12].month.slice(0, 4), fmt.compact(b.p10), fmt.compact(b.p50), fmt.compact(b.p90)])} />
+        </>
+      ) : (
+        <div aria-busy className="flex h-[220px] items-center justify-center rounded-input bg-bg text-sm text-muted">
+          {mc.status === "error" ? t("engineError", { error: mc.error }) : t("loading")}
+        </div>
+      )}
+      <p className="text-xs text-muted">{t("mcNote")}</p>
+    </Card>
   );
 }

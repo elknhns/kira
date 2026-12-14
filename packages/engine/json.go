@@ -24,6 +24,21 @@ func ProjectJSON(input []byte) ([]byte, error) {
 	return res.AppendJSON(nil), nil
 }
 
+// MonteCarloJSON: seperti ProjectJSON untuk MCInput ({"input":…,"paths":…,"seed":…,"volatility":…}).
+func MonteCarloJSON(input []byte) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(input))
+	dec.DisallowUnknownFields()
+	var mc MCInput
+	if err := dec.Decode(&mc); err != nil {
+		return nil, invalid(err.Error())
+	}
+	res, err := MonteCarlo(mc)
+	if err != nil {
+		return nil, err
+	}
+	return res.AppendJSON(nil), nil
+}
+
 func (m *Month) UnmarshalJSON(b []byte) error {
 	var s string
 	if err := json.Unmarshal(b, &s); err != nil {

@@ -87,6 +87,11 @@ tasks:
     cmds:
       - 'pnpm --filter web e2e {{.CLI_ARGS}}'
 
+  eval:
+    desc: Eval asisten Kira ke model sungguhan (butuh Go API jalan + AI_GATEWAY_API_KEY); hasil di docs/evals.md
+    cmds:
+      - 'pnpm --filter web eval {{.CLI_ARGS}}'
+
   check:
     desc: Semua pengecekan yang dijalankan CI
     cmds:

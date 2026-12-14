@@ -35,9 +35,9 @@ Kira answers them **from your own numbers**. It is built around four pillars:
 | Pillar | The user's question | Status |
 |---|---|---|
 | **Record** (ledger) | "What is my net worth? Where does my money go?" | ✅ Live: accounts, transactions, net-worth chart, cash-flow Sankey, credit limits and installments |
-| **Simulate** | "When can I buy a house? What if the market drops?" | ✅ Live: projection engine in WebAssembly, goals, mortgage and market-dip scenarios, nominal vs. real |
+| **Simulate** | "When can I buy a house? What if the market drops?" | ✅ Live: projection engine in WebAssembly, goals, mortgage, market-dip, wedding and supporting-parents scenarios, nominal vs. real, Monte Carlo fan chart with "chance of reaching it" |
 | **Plan** (envelopes and rules) | "Every payday, put 20% into my emergency fund." | ✅ Live: envelope budgets, a payday rule with a dry run that runs exactly once per salary |
-| **Ask Kira** (AI assistant) | "When can I afford the down payment? Is my installment ratio safe?" | ✅ Live (v1): streaming bilingual chat that answers from your data, runs the same engine and replies with chart cards; health check and Monte Carlo next |
+| **Ask Kira** (AI assistant) | "When can I afford the down payment? Is my installment ratio safe?" | ✅ Live (v2): streaming bilingual chat that answers from your data, runs the same engine (projection and Monte Carlo), runs a financial health check and replies with chart cards; scored by a [15-question eval](docs/evals.md) |
 
 Everything is local first: IDR and USD, KPR (mortgages), *dana darurat* (emergency fund), THR, paylater, and the 30–35% debt-to-income guidance banks actually use. The whole UI is bilingual from day one (`/id`, `/en`).
 
@@ -106,7 +106,7 @@ Each of these was a real fork in the road. The short version is here; the long v
 A TypeScript-everywhere stack would have been faster to start. I chose Go because:
 
 - **One engine, two runtimes.** The same Go package runs natively on the server and as WASM in the browser. When the AI assistant answers "when can I buy a house?", it calls exactly the code the slider uses, so the chart in the chat and the chart in the simulator cannot disagree.
-- **Concurrency for Monte Carlo.** Goroutines make the planned week-6 Monte Carlo runs simple.
+- **Same Monte Carlo everywhere.** 1,000 seeded paths run in ~7 ms natively and ~15 ms in WASM, so the fan chart in the simulator and the chance Kira quotes come from the same seed and the same code.
 - **It is what fintech backends look like.** Strict types, explicit errors and decimal arithmetic are first-class.
 
 **Cost:** two languages, two toolchains, and a generated contract between them. The OpenAPI-first workflow (below) is what keeps that cost manageable.
@@ -237,6 +237,7 @@ task dev:web
 | `task jobs:run -- fx news` | Fetch the real ECB rate and RSS headlines into your database |
 | `task test:e2e` | Playwright + axe smoke tests against a running app |
 | `task check` | Everything CI checks |
+| `task eval` | Run the Ask Kira eval set against a running API (needs `AI_GATEWAY_API_KEY`); writes [`docs/evals.md`](docs/evals.md) |
 
 ---
 
@@ -262,14 +263,14 @@ docs/                   PLAN, TECH_DESIGN, ADRs, brand, screenshots
 
 ## Roadmap
 
-The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 1–4 (the MVP) and week 5 are done.
+The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 1–4 (the MVP), 5 and 6 are done.
 
 - [x] **Week 1, Foundation:** monorepo, ledger schema and invariants, OpenAPI → TS client, i18n, seed persona, CI, first deploy
 - [x] **Week 2, Record:** accounts, transactions, credit limits and installments, net-worth chart, cash-flow Sankey, mobile layout
 - [x] **Week 3, Simulate:** Go → WASM engine in a worker, sliders, goals, mortgage and market-dip scenarios, nominal vs. real, parity tests
 - [x] **Week 4, Plan + home (MVP):** envelope budgets, payday rules with dry run, ECB rate + BI-Rate ticker and RSS news, axe + Playwright smoke tests
 - [x] **Week 5, Ask Kira v1:** streaming bilingual chat, read-only tools plus `run_projection`, chart cards in chat, guardrails and usage limits
-- [ ] **Week 6, Ask Kira v2 + Monte Carlo:** financial health check, eval set in CI, fan chart with "probability of reaching your goal"
+- [x] **Week 6, Ask Kira v2 + Monte Carlo:** financial health check, wedding and supporting-parents scenarios, eval set (15 questions, ≥ 90% pass) in CI, fan chart with "chance of reaching your goal"
 - [ ] **Week 7, Craft:** Storybook, visual regression for charts, performance budgets in CI, dark mode, error monitoring
 - [ ] **Week 8, Story:** case study, demo video, real-device testing, privacy-respecting analytics
 

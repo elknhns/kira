@@ -4,6 +4,11 @@
 //
 //   - Project(Input) Result: proyeksi bulanan satu skenario (dana likuid nominal & riil,
 //     kapan tiap tujuan tercapai, cicilan KPR bila ada).
+//   - MonteCarlo(MCInput) MCResult: skenario yang sama di banyak jalur dengan return acak
+//     (seed tetap, PCG): persentil 10/50/90 per bulan, peluang tiap tujuan tercapai tepat
+//     waktu, peluang KPR terbeli, peluang kekurangan dana.
+//   - Event: kpr, market_dip, lump_sum (uang masuk/keluar sekali, mis. pernikahan),
+//     monthly_change (tabungan per bulan berubah, mis. menanggung orang tua).
 //   - Satu-satunya tempat di Kira yang boleh memakai float64 untuk uang: ini simulasi,
 //     bukan pembukuan. Hasilnya dibulatkan ke rupiah saat diserialisasi.
 //   - Dipakai dua sisi: native (API, tool AI) dan WASM di browser (cmd/wasm). Keduanya

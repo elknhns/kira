@@ -52,4 +52,8 @@ halaman demo terbuka untuk siapa saja tanpa login.
   "belum bisa dihitung"; tool baru (skenario kustom, Monte Carlo) menyusul di minggu 6.
 - Pemeriksa angka bisa memberi alarm palsu untuk angka yang diturunkan dengan benar (mis. selisih
   dua tanggal). Itu disengaja: lebih baik ditandai daripada lolos; eval minggu 6 mengukurnya.
+- **Minggu 6:** `get_financial_health` dan `run_monte_carlo` ditambahkan; skenario menikah & tanggung
+  orang tua bisa diatur lewat parameter tool. Eval 15 kasus (`docs/evals.md`) menunjukkan pemeriksa
+  angka menangkap hitungan buatan model sendiri (mis. menjumlah kategori). Selisih waktu kini
+  dihitung server (`delay_vs_baseline`) dan angka preset skenario dianggap angka yang dikenal.
 - Biaya per giliran bisa diamati dari `ai_usage_daily` dan log AI Gateway (tag `kira-chat`).

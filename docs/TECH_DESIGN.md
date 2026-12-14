@@ -747,6 +747,8 @@ func MonteCarlo(in Input, paths int, seed uint64) MCResult // persentil 10/50/90
 
 > **Implementasi (minggu 3):** field Input yang sebenarnya ada di `packages/engine/project.go` (tambahan: `monthly_income` untuk rasio cicilan KPR; event `kpr` bisa tanpa bulan = dibeli begitu uang muka terkumpul tanpa mengganggu `reserve_goal`). Tujuan bersifat kumulatif sesuai urutan prioritas. WASM membaca input dari objek JS dan menulis hasil dengan `Result.AppendJSON` (tanpa `encoding/json`, lihat ADR 0004). `sim` menyiapkan baseline (`GET /v1/simulation/baseline`) dan memanggil `reports` untuk dana likuid & rata-rata 3 bulan; `sim` belum meng-import engine (lihat ADR 0004, konsekuensi).
 
+> **Implementasi (minggu 6):** `MonteCarlo(MCInput)` di `packages/engine/montecarlo.go`. Return bulanan lognormal dengan rata-rata = `annual_return` dan volatilitas tahunan 5/10/15% (pilihan "tenang/sedang/bergejolak"); RNG PCG `math/rand/v2` dengan seed tetap (web & AI memakai seed 42, 1.000 jalur), jadi hasil bisa diulang dan identik antara native dan WASM (fixture paritas di `testdata/montecarlo`). Hasil: pita p10/p50/p90 nominal & riil per bulan, peluang tiap tujuan tercapai tepat waktu (+ bulan median), peluang KPR, dan peluang dana likuid sempat negatif. Event baru `lump_sum` (pengeluaran sekali, mis. biaya nikah) dan `monthly_change` (tabungan bulanan berubah selama N bulan, mis. menanggung orang tua) dipakai skenario `wedding` dan `parents`. Benchmark: 1.000 jalur ≈ 7 ms native, ≈ 15 ms WASM. Di server: `POST /v1/simulation/monte-carlo`.
+
 **Antarmuka WASM** (`cmd/wasm`): mengekspor `project(json) → json` dan `monteCarlo(json) → json` ke JS. Di browser:
 
 ```
@@ -802,8 +804,10 @@ sequenceDiagram
 | `get_financial_health` | `/v1/reports/health` | Kartu cek kesehatan |
 | `run_projection(scenario)` | `/v1/simulation/run` | Kartu grafik proyeksi |
 | `compare_scenarios(a, b)` | `/v1/simulation/run` ×2 | Kartu perbandingan |
-| `run_monte_carlo(scenario)` *(P1)* | `/v1/simulation/monte-carlo` | Mini fan chart |
+| `run_monte_carlo(scenario, risk)` | `/v1/simulation/monte-carlo` | Mini fan chart |
 | `get_market_snapshot` | `/v1/market` | Ticker kurs + BI rate |
+
+> **Implementasi (minggu 6):** di `apps/web/features/kira/tools.ts`. Yang aktif: `get_net_worth`, `get_cashflow`, `list_goals`, `get_debts_and_limits`, `get_financial_health`, `run_projection`, `run_monte_carlo`. `compare_scenarios` diganti dengan `delay_vs_baseline` di ringkasan `run_projection` (selisih bulan dihitung server, bukan LLM). Cek kesehatan (`reports.Health`): dana darurat (bulan), rasio cicilan, tingkat tabungan, utilisasi limit, masing-masing dengan zona ok/waspada/bahaya.
 
 Input tool divalidasi **zod**. Output tool yang dikirim ke LLM berupa **ringkasan** (angka agregat, tanpa nomor rekening atau deskripsi transaksi mentah).
 
@@ -813,10 +817,11 @@ Input tool divalidasi **zod**. Output tool yang dikirim ke LLM berupa **ringkasa
 - **Model:** default kelas kecil/cepat (Haiku); `get_financial_health` dan analisis panjang memakai kelas Sonnet. String model ada di config.
 - **Limit:** user biasa N pesan/hari, demo lebih ketat; budget global US$10/bulan dicek sebelum memanggil LLM (kalau habis: pesan ramah "kuota AI demo habis").
 
-### 8.4 Evaluasi (`apps/web/ai/evals`)
+### 8.4 Evaluasi (`apps/web/features/kira/evals`)
 - ±15 kasus di minggu 6 (target ~30): pertanyaan ID & EN + ekspektasi (tool yang harus dipanggil, harus menolak, bahasa jawaban).
 - Penilai otomatis: (1) angka ⊆ output tool, (2) kasus rekomendasi produk ditolak, (3) bahasa cocok, (4) tool yang benar dipanggil.
 - Jalan di CI (nightly + manual) dengan budget terpisah; hasilnya (pass rate, biaya rata-rata, latensi p50/p95) ditulis ke `docs/evals.md`.
+- **Implementasi (minggu 6):** Vitest dengan config terpisah (`task eval`, `vitest.eval.config.mts`), memanggil `streamKira` yang sama dengan `/api/chat` terhadap API lokal. Angka dicek oleh `checkAnswer` (pemeriksa yang sama dengan production); penolakan produk dinilai LLM dengan structured output (`AI_EVAL_JUDGE_MODEL`, default = model asisten). Workflow `.github/workflows/evals.yml`: manual + nightly (aktif bila variabel repo `EVALS_NIGHTLY=true`), memakai secret `AI_GATEWAY_EVAL_KEY` agar budget terpisah. Gagal bila pass rate < 90%.
 
 ---
 

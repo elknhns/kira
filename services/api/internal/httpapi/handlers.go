@@ -201,6 +201,28 @@ func (s *server) getDebts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+func (s *server) financialHealth(w http.ResponseWriter, r *http.Request) {
+	h, err := s.Reports.Health(r.Context(), userFrom(r), s.today())
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	out := FinancialHealth{AsOf: openapi_types.Date{Time: h.AsOf}, Currency: reports.Base, Checks: make([]HealthCheck, 0, len(h.Checks))}
+	for _, c := range h.Checks {
+		hc := HealthCheck{
+			Id: HealthCheckId(c.ID), Unit: HealthCheckUnit(c.Unit),
+			Numerator: c.Numerator.StringFixed(4), Denominator: c.Denominator.StringFixed(4),
+			OkThreshold: c.OK.String(), WarnThreshold: c.Warn.String(), HigherIsBetter: c.HigherIsBetter,
+		}
+		if c.Value.Valid {
+			v, z := c.Value.Decimal.StringFixed(4), Zone(c.Zone)
+			hc.Value, hc.Zone = &v, &z
+		}
+		out.Checks = append(out.Checks, hc)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (s *server) cashflow(w http.ResponseWriter, r *http.Request) {
 	today := s.today()
 	month := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 0)

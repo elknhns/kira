@@ -35,6 +35,26 @@ for (const file of inputs) {
   }
 }
 
+const mcDir = path.join(here, "..", "testdata", "montecarlo");
+const mcInputs = (await readdir(mcDir)).filter((f) => f.endsWith(".input.json")).sort();
+for (const file of mcInputs) {
+  const input = JSON.parse(await readFile(path.join(mcDir, file), "utf8"));
+  const golden = await readFile(path.join(mcDir, file.replace(".input.json", ".golden.json")), "utf8");
+  const t0 = performance.now();
+  const out = globalThis.kiraEngine.monteCarlo(input);
+  const ms = (performance.now() - t0).toFixed(0);
+  if (!out.ok) {
+    console.error(`✗ montecarlo/${file}: ${out.error}`);
+    failed++;
+  } else if (out.result !== golden) {
+    const at = [...out.result].findIndex((c, i) => c !== golden[i]);
+    console.error(`✗ montecarlo/${file}: berbeda mulai karakter ${at}\n  wasm:   ${out.result.slice(at - 40, at + 40)}\n  native: ${golden.slice(at - 40, at + 40)}`);
+    failed++;
+  } else {
+    console.log(`✓ montecarlo/${file} (${input.paths} jalur, ${ms} ms)`);
+  }
+}
+
 const bad = globalThis.kiraEngine.project({ start_month: "2026-13", horizon_months: 12 });
 if (bad.ok || !bad.error.includes("tidak valid")) {
   console.error("✗ input tidak valid harus ditolak", bad);
@@ -44,5 +64,5 @@ if (bad.ok || !bad.error.includes("tidak valid")) {
 }
 
 if (failed > 0) process.exit(1);
-console.log(`Paritas WASM = Go native untuk ${inputs.length} fixture.`);
+console.log(`Paritas WASM = Go native untuk ${inputs.length} fixture proyeksi + ${mcInputs.length} fixture Monte Carlo.`);
 process.exit(0);

@@ -14,7 +14,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - `packages/api-spec/openapi.yaml`: kontrak API, sumber kebenaran Go & TS.
 - `packages/api-client`: client TS hasil generate.
 - `apps/web`: Next.js (App Router) + next-intl (`/id`, `/en`).
-  - `features/kira`: asisten AI (route `app/api/chat`). Semua angka dari tool; LLM tidak menghitung (ADR 0005).
+  - `features/kira`: asisten AI (route `app/api/chat`). Semua angka dari tool; LLM tidak menghitung (ADR 0005). Eval di `features/kira/evals` (`task eval`, hasil `docs/evals.md`).
 
 ## Perintah
 - `task --list`: semua perintah.
@@ -25,6 +25,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - `task bi-rate:set -- -pct … -date … -url …`: setelah RDG BI (BI-Rate diisi manual, bukan scraping).
 - `task test:e2e`: smoke test Playwright + axe ke app yang sedang jalan (lokal: `PLAYWRIGHT_CHANNEL=chrome`).
 - `task check`: semua yang dicek CI.
+- `task eval`: eval asisten Kira ke API lokal (butuh `AI_GATEWAY_API_KEY`, ada biaya); jalankan setelah mengubah prompt atau tool.
 
 ## Aturan yang tidak boleh dilanggar
 - Uang: `decimal.Decimal` di Go, string di JSON & TS. Tidak pernah `float64`/`Number()` (kecuali engine simulasi dan `toPlotValue` di `apps/web/lib/money` untuk geometri grafik). Rasio & persen dihitung server.

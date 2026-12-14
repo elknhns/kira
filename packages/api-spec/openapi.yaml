@@ -116,6 +116,20 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/NetWorth" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/reports/health:
+    get:
+      operationId: getFinancialHealth
+      summary: Cek kesehatan keuangan (dana darurat, rasio cicilan, rasio tabungan, pemakaian limit)
+      description: >-
+        Rasio dan zona dihitung server dengan decimal. Ambang adalah patokan umum, bukan aturan
+        baku, dan dikirim bersama hasilnya supaya UI dan AI menjelaskan dari angka yang sama.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancialHealth" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/reports/cashflow:
     get:
       operationId: getCashflow
@@ -248,6 +262,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ProjectionResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/simulation/monte-carlo:
+    post:
+      operationId: runMonteCarlo
+      summary: Monte Carlo native (dipakai tool AI); hasilnya identik dengan WASM untuk seed yang sama
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MonteCarloInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonteCarloResult" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/ai/quota:
     post:
@@ -794,6 +824,76 @@ components:
           items: { $ref: "#/components/schemas/GoalHit" }
         kpr: { $ref: "#/components/schemas/KprResult" }
         first_shortfall: { type: string, nullable: true }
+    MonteCarloInput:
+      type: object
+      description: Sama dengan engine.MCInput.
+      required: [input, paths, seed, volatility]
+      properties:
+        input: { $ref: "#/components/schemas/EngineInput" }
+        paths: { type: integer, minimum: 100, maximum: 5000 }
+        seed: { type: integer, minimum: 0 }
+        volatility: { type: number, format: double, minimum: 0, maximum: 0.5, description: Simpangan baku return tahunan (pecahan) }
+    MonteCarloBand:
+      type: object
+      required: [month, p10, p50, p90, real_p10, real_p50, real_p90]
+      properties:
+        month: { type: string }
+        p10: { type: number, format: double }
+        p50: { type: number, format: double }
+        p90: { type: number, format: double }
+        real_p10: { type: number, format: double }
+        real_p50: { type: number, format: double }
+        real_p90: { type: number, format: double }
+    MonteCarloChance:
+      type: object
+      required: [probability, p50_month]
+      properties:
+        id: { type: string }
+        probability: { type: number, format: double, description: "Pecahan jalur (0..1)" }
+        p50_month: { type: string, nullable: true }
+    MonteCarloResult:
+      type: object
+      description: Sama dengan engine.MCResult (packages/engine/montecarlo.go).
+      required: [paths, seed, volatility, bands, goals, shortfall_probability]
+      properties:
+        paths: { type: integer }
+        seed: { type: integer }
+        volatility: { type: number, format: double }
+        bands:
+          type: array
+          items: { $ref: "#/components/schemas/MonteCarloBand" }
+        goals:
+          type: array
+          items: { $ref: "#/components/schemas/MonteCarloChance" }
+        kpr: { $ref: "#/components/schemas/MonteCarloChance" }
+        shortfall_probability: { type: number, format: double }
+    HealthCheck:
+      type: object
+      required: [id, unit, value, zone, numerator, denominator, ok_threshold, warn_threshold, higher_is_better]
+      properties:
+        id: { type: string, enum: [emergency_fund, installment_ratio, savings_rate, credit_utilization] }
+        unit: { type: string, enum: [months, ratio] }
+        value:
+          type: string
+          nullable: true
+          description: numerator ÷ denominator (4 desimal); null bila belum ada data.
+        zone:
+          allOf: [{ $ref: "#/components/schemas/Zone" }]
+          nullable: true
+        numerator: { $ref: "#/components/schemas/Money" }
+        denominator: { $ref: "#/components/schemas/Money" }
+        ok_threshold: { type: string }
+        warn_threshold: { type: string }
+        higher_is_better: { type: boolean }
+    FinancialHealth:
+      type: object
+      required: [as_of, currency, checks]
+      properties:
+        as_of: { type: string, format: date }
+        currency: { type: string, example: IDR }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/HealthCheck" }
     AiClient:
       type: object
       required: [client]

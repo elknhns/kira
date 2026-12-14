@@ -143,6 +143,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cek kesehatan keuangan (dana darurat, rasio cicilan, rasio tabungan, pemakaian limit)
+         * @description Rasio dan zona dihitung server dengan decimal. Ambang adalah patokan umum, bukan aturan baku, dan dikirim bersama hasilnya supaya UI dan AI menjelaskan dari angka yang sama.
+         */
+        get: operations["getFinancialHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/cashflow": {
         parameters: {
             query?: never;
@@ -285,6 +305,23 @@ export interface paths {
          * @description Body adalah input engine lengkap (baseline + parameter + skenario), dirakit oleh web memakai preset yang sama dengan simulator. Angka float, bukan pembukuan.
          */
         post: operations["runSimulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/simulation/monte-carlo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Monte Carlo native (dipakai tool AI); hasilnya identik dengan WASM untuk seed yang sama */
+        post: operations["runMonteCarlo"];
         delete?: never;
         options?: never;
         head?: never;
@@ -768,6 +805,74 @@ export interface components {
             kpr?: components["schemas"]["KprResult"];
             first_shortfall: string | null;
         };
+        /** @description Sama dengan engine.MCInput. */
+        MonteCarloInput: {
+            input: components["schemas"]["EngineInput"];
+            paths: number;
+            seed: number;
+            /**
+             * Format: double
+             * @description Simpangan baku return tahunan (pecahan)
+             */
+            volatility: number;
+        };
+        MonteCarloBand: {
+            month: string;
+            /** Format: double */
+            p10: number;
+            /** Format: double */
+            p50: number;
+            /** Format: double */
+            p90: number;
+            /** Format: double */
+            real_p10: number;
+            /** Format: double */
+            real_p50: number;
+            /** Format: double */
+            real_p90: number;
+        };
+        MonteCarloChance: {
+            id?: string;
+            /**
+             * Format: double
+             * @description Pecahan jalur (0..1)
+             */
+            probability: number;
+            p50_month: string | null;
+        };
+        /** @description Sama dengan engine.MCResult (packages/engine/montecarlo.go). */
+        MonteCarloResult: {
+            paths: number;
+            seed: number;
+            /** Format: double */
+            volatility: number;
+            bands: components["schemas"]["MonteCarloBand"][];
+            goals: components["schemas"]["MonteCarloChance"][];
+            kpr?: components["schemas"]["MonteCarloChance"];
+            /** Format: double */
+            shortfall_probability: number;
+        };
+        HealthCheck: {
+            /** @enum {string} */
+            id: "emergency_fund" | "installment_ratio" | "savings_rate" | "credit_utilization";
+            /** @enum {string} */
+            unit: "months" | "ratio";
+            /** @description numerator ÷ denominator (4 desimal); null bila belum ada data. */
+            value: string | null;
+            zone: components["schemas"]["Zone"] | null;
+            numerator: components["schemas"]["Money"];
+            denominator: components["schemas"]["Money"];
+            ok_threshold: string;
+            warn_threshold: string;
+            higher_is_better: boolean;
+        };
+        FinancialHealth: {
+            /** Format: date */
+            as_of: string;
+            /** @example IDR */
+            currency: string;
+            checks: components["schemas"]["HealthCheck"][];
+        };
         AiClient: {
             /** @description Hash IP pengunjung (bukan IP mentah) */
             client: string;
@@ -994,6 +1099,27 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getFinancialHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialHealth"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getCashflow: {
         parameters: {
             query?: {
@@ -1181,6 +1307,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectionResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    runMonteCarlo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonteCarloInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonteCarloResult"];
                 };
             };
             default: components["responses"]["Problem"];

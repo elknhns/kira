@@ -4,9 +4,10 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Meter } from "@/components/ui/Meter";
 import { ZoneBadge } from "@/components/ui/ZoneBadge";
+import { FanChart } from "@/components/charts/FanChart";
 import { ChartBlock } from "@/features/sim/SimulatorView";
 import { Link } from "@/i18n/navigation";
-import { DIP_PRESET } from "@/lib/engine/scenarios";
+import { DIP_PRESET, RISK_VOLATILITY, type ScenarioId } from "@/lib/engine/scenarios";
 import { formatMonthLong } from "@/lib/format/date";
 import { formatMoney, formatMoneyCompact, formatPercent, formatRate, type AppLocale } from "@/lib/money";
 import type { KiraTools } from "./tools";
@@ -156,7 +157,7 @@ export function ProjectionCard({ view, locale }: { view: View<"run_projection">;
   const ts = useTranslations("Simulate");
   const focus = view.goals.reduce((best, g, i) => (g.target > (view.goals[best]?.target ?? -1) ? i : best), 0);
   const p = view.params;
-  const scenarioNames = p.scenarios.map((s) => (s === "kpr" ? ts("kpr") : ts("dip", { drop: formatPercent(String(DIP_PRESET.drop), locale), year: DIP_PRESET.month.slice(0, 4) })));
+  const scenarioNames = p.scenarios.map((s) => scenarioName(ts, s, locale));
   return (
     <Frame title={t("cardProjection")} href={{ pathname: "/simulate", query: view.query }} hrefLabel={t("openInSimulator")}>
       <p className="text-xs text-muted">
@@ -169,6 +170,88 @@ export function ProjectionCard({ view, locale }: { view: View<"run_projection">;
       </p>
       <ChartBlock baseResult={view.baseline} scenarioResult={view.scenario ?? undefined} view="nominal" locale={locale}
         focusIndex={focus} focusName={view.goals[focus]?.name} />
+    </Frame>
+  );
+}
+
+function scenarioName(ts: ReturnType<typeof useTranslations<"Simulate">>, s: ScenarioId, locale: AppLocale): string {
+  if (s === "dip") return ts("dip", { drop: formatPercent(String(DIP_PRESET.drop), locale, 0), year: DIP_PRESET.month.slice(0, 4) });
+  return ts(s);
+}
+
+export function HealthCard({ view, locale }: { view: View<"get_financial_health">; locale: AppLocale }) {
+  const t = useTranslations("Kira");
+  const td = useTranslations("Debts");
+  const value = (c: (typeof view.checks)[number]) =>
+    c.value === null ? "–" : c.unit === "months" ? t("healthMonths", { n: Number(c.value).toLocaleString(locale === "id" ? "id-ID" : "en-US", { maximumFractionDigits: 1 }) }) : formatPercent(c.value, locale, 0);
+  const target = (c: (typeof view.checks)[number]) =>
+    c.unit === "months"
+      ? t("healthTargetMonths", { n: c.ok_threshold })
+      : t(c.higher_is_better ? "healthTargetAtLeast" : "healthTargetBelow", { pct: formatPercent(c.ok_threshold, locale, 0) });
+  return (
+    <Frame title={t("cardHealth")} href="/" hrefLabel={t("openHome")}>
+      <ul className="flex flex-col divide-y divide-line">
+        {view.checks.map((c) => (
+          <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-bold">{t(`health_${c.id}`)}</span>
+              <span className="text-xs text-muted">{target(c)}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="tabular font-extrabold">{value(c)}</span>
+              {c.zone && <ZoneBadge zone={c.zone} label={td(`zone_${c.zone}`)} />}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Frame>
+  );
+}
+
+export function MonteCarloCard({ view, locale }: { view: View<"run_monte_carlo">; locale: AppLocale }) {
+  const t = useTranslations("Kira");
+  const ts = useTranslations("Simulate");
+  const r = view.result;
+  const p = view.params;
+  const pctOf = (v: number) => formatPercent(String(v), locale, 0);
+  const end = r.bands[r.bands.length - 1];
+  const years = Math.round((r.bands.length - 1) / 12);
+  return (
+    <Frame title={t("cardMonteCarlo")} href={{ pathname: "/simulate", query: view.query }} hrefLabel={t("openInSimulator")}>
+      <p className="text-xs text-muted">
+        {t("assumptions", {
+          saving: formatMoneyCompact(String(p.saving), locale),
+          ret: formatPercent(String(p.annualReturn), locale, 1),
+          inflation: formatPercent(String(p.inflation), locale, 1),
+        })}
+        {` · ${ts(`risk_${view.risk}`, { vol: pctOf(RISK_VOLATILITY[view.risk]) })}`}
+        {p.scenarios.length > 0 && ` · ${p.scenarios.map((s) => scenarioName(ts, s, locale)).join(", ")}`}
+      </p>
+      <FanChart months={r.bands.map((b) => b.month)} bands={r.bands} locale={locale}
+        labels={{ p10: ts("mcP10"), p50: ts("mcMedian"), p90: ts("mcP90"), expected: ts("mcExpected") }}
+        ariaLabel={ts("mcAria", {
+          years,
+          low: formatMoney(String(end.p10), "IDR", locale), high: formatMoney(String(end.p90), "IDR", locale), mid: formatMoney(String(end.p50), "IDR", locale),
+        })} />
+      <ul className="flex flex-col gap-2">
+        {view.goals.map((g, i) => {
+          const c = r.goals[i];
+          if (!c) return null;
+          const by = g.target_date ? ts("mcGoalBy", { target: formatMonthLong(g.target_date, locale) }) : ts("mcGoalWithin", { years });
+          return (
+            <li key={g.id} className="flex flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="font-bold">{g.name}</span>
+                <span className="tabular font-extrabold">{pctOf(c.probability)}</span>
+              </div>
+              <Meter fraction={String(c.probability)} label={`${g.name}: ${ts("mcChance", { pct: pctOf(c.probability), by })}`} />
+              <span className="text-xs text-muted">{ts("mcChance", { pct: pctOf(c.probability), by })}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {r.kpr && <p className="text-sm">{ts("mcKpr", { pct: pctOf(r.kpr.probability), years })}</p>}
+      {r.shortfall_probability > 0 && <p className="rounded-input bg-danger-bg p-3 text-sm text-danger">{ts("mcShortfall", { pct: pctOf(r.shortfall_probability) })}</p>}
     </Frame>
   );
 }

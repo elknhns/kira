@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EngineInput } from "./types";
-import { buildInputs, defaultSaving, monthsBetween, ratioZone, simulatorQuery } from "./scenarios";
+import { addMonths, buildInputs, defaultSaving, monthsBetween, ratioZone, simulatorQuery } from "./scenarios";
 
 const base: EngineInput = {
   start_month: "2026-12",
@@ -53,5 +53,41 @@ describe("simulatorQuery", () => {
   it("writes only changed params, percents as percent numbers", () => {
     expect(simulatorQuery(base, { ...defaults, saving: 8_000_000, annualReturn: 0.075, scenarios: ["kpr", "dip"] }))
       .toEqual({ saving: "8000000", return: "7.5", scenario: "kpr,dip" });
+  });
+});
+
+describe("life scenarios", () => {
+  it("adds marriage a year out by default: one-off cost plus higher monthly costs", () => {
+    const [, s] = buildInputs(base, { saving: 5_000_000, annualReturn: 0.06, inflation: 0.025, scenarios: ["wedding"] });
+    expect(s.events).toEqual([
+      { type: "lump_sum", month: "2027-12", amount: -150_000_000 },
+      { type: "monthly_change", month: "2027-12", amount: -2_000_000 },
+    ]);
+  });
+
+  it("lets the AI move the wedding and change the parents' allowance", () => {
+    const [, s] = buildInputs(base, { saving: 5_000_000, annualReturn: 0.06, inflation: 0.025, scenarios: ["wedding", "parents"] },
+      { weddingMonth: "2028-06", weddingCost: 100_000_000, parentsMonthly: 3_000_000 });
+    expect(s.events).toEqual([
+      { type: "lump_sum", month: "2028-06", amount: -100_000_000 },
+      { type: "monthly_change", month: "2028-06", amount: -2_000_000 },
+      { type: "monthly_change", month: "2027-01", amount: -3_000_000 },
+    ]);
+  });
+
+  it("adds months across year boundaries", () => {
+    expect(addMonths("2026-12", 1)).toBe("2027-01");
+    expect(addMonths("2026-01", 23)).toBe("2027-12");
+    expect(addMonths("2026-03", -3)).toBe("2025-12");
+  });
+});
+
+describe("simulatorQuery overrides", () => {
+  const p = { saving: defaultSaving(base), annualReturn: 0.06, inflation: 0.025, scenarios: ["wedding", "parents"] as ("wedding" | "parents")[] };
+  it("only writes overrides that differ from the presets", () => {
+    expect(simulatorQuery(base, p, { weddingMonth: "2027-12", weddingCost: 150_000_000, parentsMonthly: 2_500_000 })).toEqual({ scenario: "wedding,parents" });
+    expect(simulatorQuery(base, p, { weddingMonth: "2028-06", parentsMonthly: 3_000_000 }, "high")).toEqual({
+      scenario: "wedding,parents", wedding_month: "2028-06", parents_monthly: "3000000", risk: "high",
+    });
   });
 });

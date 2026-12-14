@@ -2,13 +2,11 @@ import {
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
-  isStepCount,
   safeValidateUIMessages,
-  streamText,
   toUIMessageStream,
 } from "ai";
-import { unverifiedNumbers, type CheckLocale } from "@/features/kira/numbers";
-import { systemPrompt } from "@/features/kira/prompt";
+import { MODEL, checkAnswer, costOf, streamKira } from "@/features/kira/agent";
+import type { CheckLocale } from "@/features/kira/numbers";
 import { clientKey, recordUsage, takeQuota } from "@/features/kira/quota";
 import { kiraTools } from "@/features/kira/tools";
 import { MAX_INPUT_CHARS, type ChatError, type KiraUIMessage } from "@/features/kira/types";
@@ -19,9 +17,6 @@ import { MAX_INPUT_CHARS, type ChatError, type KiraUIMessage } from "@/features/
 
 export const maxDuration = 60;
 
-const MODEL = process.env.AI_MODEL ?? "anthropic/claude-haiku-5.5";
-// Cadangan bila Gateway tidak mengirim biaya: harga per token model default (US$, cek /v1/models).
-const PRICE = { in: Number(process.env.AI_PRICE_IN ?? 0.0000001), out: Number(process.env.AI_PRICE_OUT ?? 0.0000005) };
 const HISTORY = 10; // pesan terakhir yang dikirim ke model: membatasi biaya per giliran
 
 const fail = (code: ChatError, status: number) => new Response(code, { status, headers: { "content-type": "text/plain" } });
@@ -48,20 +43,7 @@ export async function POST(req: Request) {
   const today = new Date().toISOString().slice(0, 10);
   const stream = createUIMessageStream<KiraUIMessage>({
     execute: async ({ writer }) => {
-      const result = streamText({
-        model: MODEL,
-        instructions: systemPrompt(locale, today),
-        messages: await convertToModelMessages(messages, { tools: kiraTools }),
-        tools: kiraTools,
-        stopWhen: isStepCount(5),
-        maxOutputTokens: 800,
-        // Angka datang dari tool, bukan dari "berpikir" model; reasoning hanya memakan token keluaran
-        // (pernah menghabiskan batas 800 sebelum teks jawaban sempat ditulis).
-        reasoning: "none",
-        abortSignal: req.signal,
-        providerOptions: { gateway: { tags: ["kira-chat", `locale:${locale}`] } },
-        onError: ({ error }) => console.error("kira: model gagal", error instanceof Error ? error.message : error),
-      });
+      const result = streamKira({ messages: await convertToModelMessages(messages, { tools: kiraTools }), locale, today, abortSignal: req.signal });
       writer.merge(
         toUIMessageStream({
           stream: result.stream,
@@ -71,24 +53,16 @@ export async function POST(req: Request) {
       );
 
       const steps = await result.steps;
-      const text = steps.map((s) => s.text).join("\n");
-      const toolData = [
-        ...messages.flatMap((m) => m.parts.flatMap((p) => ("output" in p && p.output ? [(p.output as { summary?: unknown }).summary] : []))),
-        ...steps.flatMap((s) => s.toolResults.map((r) => (r.output as { summary?: unknown }).summary)),
-      ];
+      const earlier = messages.flatMap((m) => m.parts.flatMap((p) => ("output" in p && p.output ? [(p.output as { summary?: unknown }).summary] : [])));
       const userText = messages.filter((m) => m.role === "user").map(textOf).join("\n");
-      const unverified = unverifiedNumbers(text, toolData, userText, locale);
+      const { unverified } = checkAnswer(steps, earlier, userText, locale);
       if (unverified.length) {
         console.warn(JSON.stringify({ msg: "kira: angka tidak terverifikasi", unverified, model: MODEL }));
         writer.write({ type: "data-check", data: { unverified } });
       }
       writer.write({ type: "finish" });
 
-      const usage = await result.totalUsage;
-      const gatewayCost = steps.reduce((sum, s) => sum + Number((s.providerMetadata?.gateway as { cost?: unknown } | undefined)?.cost ?? NaN), 0);
-      const tokensIn = usage.inputTokens ?? 0;
-      const tokensOut = usage.outputTokens ?? 0;
-      const costUsd = Number.isFinite(gatewayCost) ? gatewayCost : tokensIn * PRICE.in + tokensOut * PRICE.out;
+      const { tokensIn, tokensOut, costUsd } = costOf(steps, await result.totalUsage);
       await recordUsage(client, { tokensIn, tokensOut, costUsd, flagged: unverified.length > 0, latencyMs: performance.now() - startedAt }).catch((e) => console.error("kira: gagal mencatat pemakaian", e));
     },
     onError: (e) => {

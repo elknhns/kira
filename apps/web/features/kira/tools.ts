@@ -3,8 +3,11 @@ import { tool, type InferUITools } from "ai";
 import { z } from "zod";
 import type { Goal, SimulationBaseline } from "@kira/api-client";
 import { api, unwrap } from "@/lib/api/server";
-import { DIP_PRESET, KPR_PRESET, SCENARIOS, buildInputs, defaultSaving, simulatorQuery } from "@/lib/engine/scenarios";
-import type { ProjectionResult } from "@/lib/engine/types";
+import {
+  DIP_PRESET, KPR_PRESET, PARENTS_PRESET, RISKS, SCENARIOS, WEDDING_PRESET, addMonths, buildInputs, defaultSaving, monteCarloOptions, monthsBetween,
+  simulatorQuery, type ScenarioId, type ScenarioOverrides,
+} from "@/lib/engine/scenarios";
+import type { MonteCarloResult, ProjectionResult } from "@/lib/engine/types";
 
 // Tool asisten Kira (TD §8.2). Semuanya read-only, dan AI tidak pernah menghitung sendiri:
 // setiap angka berasal dari Go API atau engine simulasi.
@@ -22,6 +25,39 @@ const RATIO_ZONES_PCT = { safe_below: 30, danger_from: 35 } as const;
 const toModel = <I,>({ output }: { input: I; output: { summary: unknown } }) => ({ type: "json" as const, value: (output?.summary ?? null) as never });
 
 const goalSummary = (g: Goal) => ({ name: g.name, target: g.target, saved: g.saved, progress: g.progress, target_date: g.target_date ?? null, priority: g.priority });
+
+const SCENARIO_HELP =
+  "'kpr' = beli rumah Rp 1,25 M dengan KPR (DP 20%, biaya 5%, bunga 9%/th, 20 th) begitu DP terkumpul; " +
+  "'dip' = pasar turun 30% pada Maret 2029; " +
+  "'wedding' = menikah: biaya pernikahan Rp 150 jt (ubah dengan wedding_cost) 12 bulan lagi (ubah dengan wedding_month), lalu biaya rumah tangga +Rp 2 jt/bln; " +
+  "'parents' = menanggung orang tua Rp 2,5 jt/bln mulai bulan depan (ubah dengan parents_monthly).";
+
+const SIM_INPUT = z.object({
+  monthly_saving: z.number().int().min(0).max(200_000_000).optional().describe("Tabungan per bulan (IDR). Kosongkan untuk rata-rata 3 bulan terakhir."),
+  annual_return_pct: z.number().min(0).max(12).optional().describe("Return tahunan dalam persen (0–12). Default 6."),
+  inflation_pct: z.number().min(0).max(8).optional().describe("Inflasi tahunan dalam persen (0–8). Default 2,5 (sasaran BI)."),
+  scenarios: z.array(z.enum(SCENARIOS)).max(4).default([]).describe("Skenario yang digabung dan dibandingkan dengan baseline."),
+  wedding_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().describe("Bulan menikah YYYY-MM (skenario wedding)."),
+  wedding_cost: z.number().int().min(0).max(5_000_000_000).optional().describe("Biaya pernikahan, nilai hari ini (IDR)."),
+  parents_monthly: z.number().int().min(0).max(100_000_000).optional().describe("Kiriman ke orang tua per bulan, nilai hari ini (IDR)."),
+});
+
+/** Persen dari pecahan (string atau angka), dibulatkan 1 desimal: "0.1766" → 17.7. */
+const pct = (fraction: string | number) => Math.round(Number(fraction) * 1000) / 10;
+
+/** Baseline user + parameter tool → input engine (preset yang sama dengan simulator). */
+async function prepare(args: z.infer<typeof SIM_INPUT>) {
+  const baseline: SimulationBaseline = await unwrap(api().GET("/v1/simulation/baseline"));
+  const base = baseline.input;
+  const params = {
+    saving: args.monthly_saving ?? defaultSaving(base),
+    annualReturn: args.annual_return_pct === undefined ? base.annual_return : args.annual_return_pct / 100,
+    inflation: args.inflation_pct === undefined ? base.inflation : args.inflation_pct / 100,
+    scenarios: [...new Set(args.scenarios)],
+  };
+  const overrides: ScenarioOverrides = { weddingMonth: args.wedding_month, weddingCost: args.wedding_cost, parentsMonthly: args.parents_monthly };
+  return { base, params, overrides, inputs: buildInputs(base, params, overrides) };
+}
 
 export const kiraTools = {
   get_net_worth: tool({
@@ -109,37 +145,84 @@ export const kiraTools = {
     toModelOutput: toModel,
   }),
 
+  get_financial_health: tool({
+    description:
+      "Cek kesehatan keuangan: dana darurat (bulan pengeluaran+cicilan yang tertutup dana likuid), rasio cicilan, " +
+      "rasio tabungan, dan pemakaian limit kartu/paylater, masing-masing dengan zona ok/warn/danger dan ambangnya.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const h = await unwrap(api().GET("/v1/reports/health"));
+      const summary = {
+        as_of: h.as_of,
+        checks: h.checks.map((c) => ({
+          id: c.id, zone: c.zone ?? null, unit: c.unit,
+          value: c.value === null ? null : c.unit === "ratio" ? pct(c.value) : Number(c.value).toFixed(1),
+          ...(c.unit === "ratio" ? { value_unit: "percent" } : { value_unit: "months" }),
+          numerator: c.numerator, denominator: c.denominator,
+          ok_threshold: c.unit === "ratio" ? pct(c.ok_threshold) : c.ok_threshold,
+          warn_threshold: c.unit === "ratio" ? pct(c.warn_threshold) : c.warn_threshold,
+          higher_is_better: c.higher_is_better,
+        })),
+      };
+      return { view: h, summary };
+    },
+    toModelOutput: toModel,
+  }),
+
   run_projection: tool({
     description:
       "Simulasi dana likuid 10 tahun dari data user, dengan engine simulasi Kira. Tanpa parameter = kondisi sekarang. " +
-      "Skenario: 'kpr' = beli rumah Rp 1,25 M dengan KPR (DP 20%, biaya 5%, bunga 9%/th, 20 th) begitu DP terkumpul; " +
-      "'dip' = pasar turun 30% pada Maret 2029. Hasil menampilkan kapan tiap tujuan tercapai, dibandingkan baseline.",
-    inputSchema: z.object({
-      monthly_saving: z.number().int().min(0).max(200_000_000).optional().describe("Tabungan per bulan (IDR). Kosongkan untuk rata-rata 3 bulan terakhir."),
-      annual_return_pct: z.number().min(0).max(12).optional().describe("Return tahunan dalam persen (0–12). Default 6."),
-      inflation_pct: z.number().min(0).max(8).optional().describe("Inflasi tahunan dalam persen (0–8). Default 2,5 (sasaran BI)."),
-      scenarios: z.array(z.enum(SCENARIOS)).max(2).default([]).describe("Skenario yang dibandingkan dengan baseline."),
-    }),
-    execute: async ({ monthly_saving, annual_return_pct, inflation_pct, scenarios }) => {
-      const baseline: SimulationBaseline = await unwrap(api().GET("/v1/simulation/baseline"));
-      const base = baseline.input;
-      const params = {
-        saving: monthly_saving ?? defaultSaving(base),
-        annualReturn: annual_return_pct === undefined ? base.annual_return : annual_return_pct / 100,
-        inflation: inflation_pct === undefined ? base.inflation : inflation_pct / 100,
-        scenarios: [...new Set(scenarios)],
-      };
+      `Skenario: ${SCENARIO_HELP} Hasil menampilkan kapan tiap tujuan tercapai, dibandingkan baseline.`,
+    inputSchema: SIM_INPUT,
+    execute: async (args) => {
+      const { base, params, overrides, inputs } = await prepare(args);
       const results = (await Promise.all(
-        buildInputs(base, params).map((input) => unwrap(api().POST("/v1/simulation/run", { body: input as never }))),
+        inputs.map((input) => unwrap(api().POST("/v1/simulation/run", { body: input as never }))),
       )) as ProjectionResult[];
       const [baseResult, scenarioResult] = results;
       return {
         view: {
-          baseline: baseResult, scenario: scenarioResult ?? null, params,
+          baseline: baseResult, scenario: scenarioResult ?? null, params, overrides,
           goals: base.goals.map((g) => ({ id: g.id, name: g.name, target: g.target })),
-          query: simulatorQuery(base, params),
+          query: simulatorQuery(base, params, overrides),
         },
-        summary: projectionSummary(base, params, baseResult, scenarioResult),
+        summary: projectionSummary(base, params, overrides, baseResult, scenarioResult),
+      };
+    },
+    toModelOutput: toModel,
+  }),
+
+  run_monte_carlo: tool({
+    description:
+      "Monte Carlo: skenario yang sama dijalankan di 1.000 jalur pasar acak (return rata-rata sama, naik-turun sesuai risk). " +
+      "Memberi PELUANG tiap tujuan tercapai tepat waktu, peluang rumah terbeli (skenario kpr), peluang dana minus, dan " +
+      "rentang dana likuid (10%/median/90%). Pakai untuk pertanyaan 'seberapa yakin', 'peluang', 'kalau pasar jelek'. " +
+      `Skenario sama dengan run_projection: ${SCENARIO_HELP}`,
+    inputSchema: SIM_INPUT.extend({
+      risk: z.enum(RISKS).default("mid").describe("Naik-turun pasar: low ±5%, mid ±10%, high ±15% per tahun."),
+    }),
+    execute: async ({ risk, ...args }) => {
+      const { base, params, overrides, inputs } = await prepare(args);
+      const input = inputs[inputs.length - 1];
+      const mc = (await unwrap(api().POST("/v1/simulation/monte-carlo", { body: monteCarloOptions(input, risk) as never }))) as MonteCarloResult;
+      const end = mc.bands[mc.bands.length - 1];
+      return {
+        view: {
+          result: mc, params, overrides, risk,
+          goals: base.goals.map((g) => ({ id: g.id, name: g.name, target: g.target, target_date: g.target_month ?? null })),
+          query: simulatorQuery(base, params, overrides, risk),
+        },
+        summary: {
+          assumptions: { ...assumptions(base, params), scenarios: scenarioSummary(base, params.scenarios, overrides) },
+          paths: mc.paths, market_swing_pct_per_year: Math.round(mc.volatility * 100),
+          liquid_at_end: { month: end.month, worst_10pct: end.p10, median: end.p50, best_10pct: end.p90 },
+          goals: base.goals.map((g, i) => ({
+            name: g.name, target_today: Math.round(g.target), target_month: g.target_month ?? null,
+            chance_on_time_pct: pct(mc.goals[i]?.probability ?? 0), median_month: mc.goals[i]?.p50_month ?? null,
+          })),
+          kpr: mc.kpr ? { chance_bought_pct: pct(mc.kpr.probability), median_month: mc.kpr.p50_month } : null,
+          chance_liquid_negative_pct: pct(mc.shortfall_probability),
+        },
       };
     },
     toModelOutput: toModel,
@@ -148,12 +231,44 @@ export const kiraTools = {
 
 export type KiraTools = InferUITools<typeof kiraTools>;
 
-function projectionSummary(
-  base: SimulationBaseline["input"],
-  p: { saving: number; annualReturn: number; inflation: number; scenarios: string[] },
-  baseResult: ProjectionResult,
-  scenarioResult?: ProjectionResult,
-) {
+type Params = { saving: number; annualReturn: number; inflation: number; scenarios: ScenarioId[] };
+type Base = SimulationBaseline["input"];
+
+function assumptions(base: Base, p: Params) {
+  return {
+    start_month: base.start_month, horizon_months: base.horizon_months, starting_liquid: Math.round(base.liquid),
+    monthly_saving: p.saving, annual_return_pct: Math.round(p.annualReturn * 1000) / 10, inflation_pct: Math.round(p.inflation * 1000) / 10,
+    model: "Satu kantong dana likuid, return & inflasi tetap, dimajemukkan bulanan; cicilan lunas menjadi tabungan.",
+  };
+}
+
+/** Parameter tiap skenario yang dipakai (preset atau pengganti dari AI), untuk dijelaskan ke user. */
+function scenarioSummary(base: Base, ids: ScenarioId[], o: ScenarioOverrides) {
+  return ids.map((s) => {
+    switch (s) {
+      case "kpr":
+        return { id: s, house_price: KPR_PRESET.price, down_payment_pct: KPR_PRESET.down_payment * 100, costs_pct: KPR_PRESET.costs * 100, rate_pct: KPR_PRESET.annual_rate * 100, years: KPR_PRESET.years };
+      case "dip":
+        return { id: s, market_drop_pct: DIP_PRESET.drop * 100, month: DIP_PRESET.month };
+      case "wedding":
+        return {
+          id: s, month: o.weddingMonth ?? addMonths(base.start_month, WEDDING_PRESET.monthsFromStart),
+          wedding_cost_today: o.weddingCost ?? WEDDING_PRESET.cost, extra_household_cost_per_month_today: WEDDING_PRESET.monthlyExtra,
+        };
+      case "parents":
+        return { id: s, from_month: addMonths(base.start_month, PARENTS_PRESET.monthsFromStart), per_month_today: o.parentsMonthly ?? PARENTS_PRESET.monthly };
+    }
+  });
+}
+
+/** Selisih bulan skenario vs baseline (positif = lebih lambat), supaya model tidak menghitung tanggal sendiri. */
+function delay(base?: string | null, scenario?: string | null) {
+  if (!base || !scenario) return {};
+  const months = monthsBetween(base, scenario);
+  return { delay_vs_baseline: { months, years: Math.floor(Math.abs(months) / 12), remaining_months: Math.abs(months) % 12 } };
+}
+
+function projectionSummary(base: Base, p: Params, o: ScenarioOverrides, baseResult: ProjectionResult, scenarioResult?: ProjectionResult) {
   const end = (r: ProjectionResult) => {
     const last = r.points[r.points.length - 1];
     return { month: last.month, liquid_nominal: Math.round(last.nominal), liquid_real: Math.round(last.real) };
@@ -161,21 +276,14 @@ function projectionSummary(
   const goals = base.goals.map((g, i) => ({
     name: g.name,
     target_today: Math.round(g.target),
+    target_month: g.target_month ?? null,
     reached_baseline: baseResult.goals[i]?.month ?? null,
-    ...(scenarioResult ? { reached_with_scenario: scenarioResult.goals[i]?.month ?? null } : {}),
+    ...(scenarioResult ? { reached_with_scenario: scenarioResult.goals[i]?.month ?? null, ...delay(baseResult.goals[i]?.month, scenarioResult.goals[i]?.month) } : {}),
   }));
   const main = scenarioResult ?? baseResult;
   return {
-    assumptions: {
-      start_month: base.start_month, horizon_months: base.horizon_months, starting_liquid: Math.round(base.liquid),
-      monthly_saving: p.saving, annual_return_pct: Math.round(p.annualReturn * 1000) / 10, inflation_pct: Math.round(p.inflation * 1000) / 10,
-      model: "Satu kantong dana likuid, return & inflasi tetap, dimajemukkan bulanan; cicilan lunas menjadi tabungan.",
-    },
-    scenarios: p.scenarios.map((s) =>
-      s === "kpr"
-        ? { id: "kpr", house_price: KPR_PRESET.price, down_payment_pct: KPR_PRESET.down_payment * 100, costs_pct: KPR_PRESET.costs * 100, rate_pct: KPR_PRESET.annual_rate * 100, years: KPR_PRESET.years }
-        : { id: "dip", market_drop_pct: DIP_PRESET.drop * 100, month: DIP_PRESET.month },
-    ),
+    assumptions: assumptions(base, p),
+    scenarios: scenarioSummary(base, p.scenarios, o),
     baseline_end: end(baseResult),
     ...(scenarioResult ? { scenario_end: end(scenarioResult) } : {}),
     goals,

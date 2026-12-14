@@ -6,14 +6,14 @@ import { DefaultChatTransport } from "ai";
 import { useTranslations } from "next-intl";
 import { Card, PageTitle } from "@/components/ui/Card";
 import type { AppLocale } from "@/lib/money";
-import { BudgetCard, CashflowCard, DebtsCard, GoalsCard, MarketCard, NetWorthCard, ProjectionCard } from "./ToolCards";
+import { BudgetCard, CashflowCard, DebtsCard, GoalsCard, MarketCard, NetWorthCard, ProjectionCard, HealthCard, MonteCarloCard } from "./ToolCards";
 import { CHAT_ERRORS, MAX_INPUT_CHARS, type ChatError, type KiraUIMessage } from "./types";
 
 // Halaman asisten Kira (TD §10.5): persetujuan → prompt awal / ketik → jawaban + kartu.
 // Percakapan hanya ada di memori tab ini; tidak disimpan di server.
 
 const CONSENT_KEY = "kira.ai.consent.v1";
-const STARTERS = ["starterHouse", "starterNetWorth", "starterRatio", "starterDip", "starterSave"] as const;
+const STARTERS = ["starterHouse", "starterWedding", "starterChance", "starterHealth", "starterRatio"] as const;
 
 function subscribe(cb: () => void) {
   window.addEventListener("storage", cb);
@@ -190,6 +190,8 @@ function ToolPart({ part, locale }: { part: ToolPartOf; locale: AppLocale }) {
     case "tool-get_budget_status": return <BudgetCard view={part.output.view} locale={locale} />;
     case "tool-get_market_snapshot": return <MarketCard view={part.output.view} locale={locale} />;
     case "tool-run_projection": return <ProjectionCard view={part.output.view} locale={locale} />;
+    case "tool-get_financial_health": return <HealthCard view={part.output.view} locale={locale} />;
+    case "tool-run_monte_carlo": return <MonteCarloCard view={part.output.view} locale={locale} />;
     default: return null;
   }
 }
@@ -202,6 +204,8 @@ const LOADING = {
   get_budget_status: "loadingBudget",
   get_market_snapshot: "loadingMarket",
   run_projection: "loadingProjection",
+  get_financial_health: "loadingHealth",
+  run_monte_carlo: "loadingMonteCarlo",
 } as const;
 
 /** Satu-satunya markdown yang dirender: **tebal**. Sisanya teks biasa (tanpa HTML dari model). */
