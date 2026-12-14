@@ -207,7 +207,7 @@ Not yet measured: a mid-range Android phone (week 8).
 - **Import boundaries**: CI checks that the engine never imports I/O (`net`, `os`, `database/sql`) or the decimal library, so it stays a pure function in both builds.
 - **End-to-end smoke tests**: Playwright opens every page in both languages on a phone and a desktop viewport against a freshly seeded database, runs an axe scan (no serious or critical WCAG 2.1 AA violations allowed), and exercises the budget dry-run and the WASM simulator.
 - **Accessibility**: every chart has a matching data table for screen readers, and controls are labelled in both languages. Dark mode re-maps the same design tokens and is axe-tested on every page.
-- **Storybook**: charts, UI primitives and Kira's tool cards, in light and dark. Every story is also a test (Vitest browser mode): it renders, runs its interaction (`play`) and fails on any axe violation.
+- **[Storybook](https://kira-storybook.vercel.app)**: charts, UI primitives and Kira's tool cards, in light and dark. Every story is also a test (Vitest browser mode): it renders, runs its interaction (`play`) and fails on any axe violation.
 - **Visual regression**: Playwright screenshots of every chart story in light and dark, compared against baselines in a pinned Linux container (`.github/workflows/visual.yml`).
 - **Error monitoring**: Sentry on the Next.js server, the browser (lazy-loaded) and the Go API (panics and 5xx), with user data, headers, cookies, bodies and AI inputs/outputs switched off.
 - `task check` runs everything CI runs: gofmt, vet (native and `js/wasm`), Go tests with `-race`, parity, ESLint, type-checking and Vitest.
@@ -282,7 +282,7 @@ The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 
 - [x] **Week 4, Plan + home (MVP):** envelope budgets, payday rules with dry run, ECB rate + BI-Rate ticker and RSS news, axe + Playwright smoke tests
 - [x] **Week 5, Ask Kira v1:** streaming bilingual chat, read-only tools plus `run_projection`, chart cards in chat, guardrails and usage limits
 - [x] **Week 6, Ask Kira v2 + Monte Carlo:** financial health check, wedding and supporting-parents scenarios, eval set (15 questions, ≥ 90% pass) in CI, fan chart with "chance of reaching your goal"
-- [ ] **Week 7, Craft:** ✅ Storybook with interaction + a11y tests, ✅ visual regression for charts, ✅ Lighthouse + INP budgets in CI, ✅ dark mode, ✅ error monitoring (Sentry); left: deploy Storybook, connect Sentry
+- [ ] **Week 7, Craft:** ✅ Storybook with interaction + a11y tests, ✅ visual regression for charts, ✅ Lighthouse + INP budgets in CI, ✅ dark mode, ✅ error monitoring (Sentry), ✅ [Storybook deployed](https://kira-storybook.vercel.app); left: connect the Sentry account
 - [ ] **Week 8, Story:** case study, demo video, real-device testing, privacy-respecting analytics
 
 ---
