@@ -37,7 +37,7 @@ Kira answers them **from your own numbers**. It is built around four pillars:
 | **Record** (ledger) | "What is my net worth? Where does my money go?" | ✅ Live: accounts, transactions, net-worth chart, cash-flow Sankey, credit limits and installments |
 | **Simulate** | "When can I buy a house? What if the market drops?" | ✅ Live: projection engine in WebAssembly, goals, mortgage and market-dip scenarios, nominal vs. real |
 | **Plan** (envelopes and rules) | "Every payday, put 20% into my emergency fund." | ✅ Live: envelope budgets, a payday rule with a dry run that runs exactly once per salary |
-| **Ask Kira** (AI assistant) | "If I get married next year, how much later is my down payment?" | 🗓️ Weeks 5–6: answers from your data, runs the same engine, replies with live charts |
+| **Ask Kira** (AI assistant) | "When can I afford the down payment? Is my installment ratio safe?" | ✅ Live (v1): streaming bilingual chat that answers from your data, runs the same engine and replies with chart cards; health check and Monte Carlo next |
 
 Everything is local first: IDR and USD, KPR (mortgages), *dana darurat* (emergency fund), THR, paylater, and the 30–35% debt-to-income guidance banks actually use. The whole UI is bilingual from day one (`/id`, `/en`).
 
@@ -63,17 +63,20 @@ flowchart LR
     WEB -- "service binding<br/>(no public route)" --> API
   end
 
+  GW["Vercel AI Gateway<br/>Claude Haiku"]
+  WEB -- "AI SDK, read-only tools" --> GW
+
   DB[("Neon Postgres<br/>Singapore<br/>one schema per module")]
 
   UI -- "HTML / RSC payload" --> WEB
   API --> DB
 
   ENGINE["packages/engine<br/>pure Go"] -. "same code,<br/>compiled to WASM" .-> W
-  ENGINE -. "native (AI tools, week 5)" .-> API
+  ENGINE -. "native (AI tools)" .-> API
 ```
 
 - **The browser never talks to the API directly.** React Server Components fetch from the Go service over a private Vercel service binding. The API has no public route at all.
-- **The simulation engine is a single Go package.** It runs natively in tests (and later in the AI tools) and as WebAssembly in a Web Worker in the browser. A parity test guarantees both produce byte-identical output.
+- **The simulation engine is a single Go package.** It runs natively in tests and in the AI tools, and as WebAssembly in a Web Worker in the browser. A parity test guarantees both produce byte-identical output.
 - **`openapi.yaml` is the contract.** Go models and the TypeScript client are both generated from it, so a breaking change fails to compile on both sides.
 
 ---
@@ -165,7 +168,11 @@ Pages fetch with React Server Components inside Suspense boundaries; there is no
 
 A reviewer should not have to sign up to evaluate a portfolio project. The demo is a seeded persona and every endpoint is read-only. Auth (Better Auth + JWT verified in Go) is designed in the tech design but deliberately not on the critical path.
 
-### 11. A codebase written to be read by humans and AI agents
+### 11. The AI assistant never does the math
+
+Ask Kira is a chat, but every number in it comes from a **tool**: seven read-only tools call the Go API, and "when can I buy a house?" runs the same engine as the simulator through a native endpoint, with the same scenario presets. Each tool returns a full `view` for the chart card and a small aggregate `summary` for the model, so prompts stay cheap and no account numbers or raw transactions leave Kira. After each answer a **number checker** matches every amount and percentage in the text against the tool data, and flags anything the model made up. Kira explains and simulates; it refuses to recommend specific products, because investment advice is a licensed profession in Indonesia. Cost is capped in layers: per-visitor and daily message limits plus a monthly budget in Postgres, and a hard budget on the AI Gateway behind it. See [ADR 0005](docs/adr/0005-ai-assistant-tools.md).
+
+### 12. A codebase written to be read by humans and AI agents
 
 Every Go module starts with a **module card** (`doc.go`): what it owns, what it exposes, what it must never do. [`AGENTS.md`](AGENTS.md) is a one-page map of the repo with its non-negotiable rules. Feedback loops are fast: one module's tests run in seconds with `task test:api -- ./internal/ledger/...`. This project was built with AI pair-programming, and these conventions are what keep that collaboration safe.
 
@@ -218,7 +225,7 @@ task dev:api
 task dev:web
 ```
 
-`task db:reset` creates the database from scratch and seeds the Raka persona. Copy the variables you need (`DATABASE_URL`, `DEMO_USER_ID`, `API_BASE_URL`) into a root `.env` first.
+`task db:reset` creates the database from scratch and seeds the Raka persona. Copy the variables you need (`DATABASE_URL`, `DEMO_USER_ID`, `API_BASE_URL`) into a root `.env` first. For Ask Kira, put an `AI_GATEWAY_API_KEY` in `apps/web/.env.local` (on Vercel the deployment authenticates with OIDC instead).
 
 | Command | What it does |
 |---|---|
@@ -237,7 +244,7 @@ task dev:web
 
 ```
 apps/web/               Next.js app (App Router, next-intl)
-  features/             one folder per area (home, ledger, sim)
+  features/             one folder per area (home, ledger, sim, budget, kira)
   lib/engine/           worker, useProjection hook, scenario presets
   lib/money/            money formatting; the only float boundary (toPlotValue)
 packages/
@@ -255,13 +262,13 @@ docs/                   PLAN, TECH_DESIGN, ADRs, brand, screenshots
 
 ## Roadmap
 
-The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 1–4 (the MVP) are done.
+The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 1–4 (the MVP) and week 5 are done.
 
 - [x] **Week 1, Foundation:** monorepo, ledger schema and invariants, OpenAPI → TS client, i18n, seed persona, CI, first deploy
 - [x] **Week 2, Record:** accounts, transactions, credit limits and installments, net-worth chart, cash-flow Sankey, mobile layout
 - [x] **Week 3, Simulate:** Go → WASM engine in a worker, sliders, goals, mortgage and market-dip scenarios, nominal vs. real, parity tests
 - [x] **Week 4, Plan + home (MVP):** envelope budgets, payday rules with dry run, ECB rate + BI-Rate ticker and RSS news, axe + Playwright smoke tests
-- [ ] **Week 5, Ask Kira v1:** streaming bilingual chat, read-only tools plus `run_projection`, chart cards in chat, guardrails and usage limits
+- [x] **Week 5, Ask Kira v1:** streaming bilingual chat, read-only tools plus `run_projection`, chart cards in chat, guardrails and usage limits
 - [ ] **Week 6, Ask Kira v2 + Monte Carlo:** financial health check, eval set in CI, fan chart with "probability of reaching your goal"
 - [ ] **Week 7, Craft:** Storybook, visual regression for charts, performance budgets in CI, dark mode, error monitoring
 - [ ] **Week 8, Story:** case study, demo video, real-device testing, privacy-respecting analytics

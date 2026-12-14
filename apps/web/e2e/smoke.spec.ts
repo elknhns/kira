@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import projection from "./fixtures/kira-projection.json" with { type: "json" };
 
 // Smoke test MVP (PLAN minggu 4): setiap halaman utama terbuka di kedua bahasa dengan data
 // Raka, dan tidak punya pelanggaran aksesibilitas serius/kritis menurut axe.
@@ -75,4 +76,51 @@ test("simulator runs the WASM engine and reacts to the mortgage scenario", async
   // Kartu KPR hanya muncul setelah engine WASM di worker mengembalikan hasil skenario.
   await expect(page.getByText("Mortgage payment (assumed)")).toBeVisible();
   await expect(page.getByText(/Debt-to-income ratio becomes/)).toBeVisible();
+});
+
+// Asisten Kira tanpa LLM: /api/chat dibalas stream UI-message tiruan (protokol AI SDK) berisi
+// kartu proyeksi dari engine asli (fixture) dan hasil pemeriksa angka. Yang diuji: persetujuan,
+// prompt awal, kartu generative UI, tautan "Buka di Simulator", peringatan angka, dan axe.
+function fakeChatStream(): string {
+  const view = projection;
+  const chunks = [
+    { type: "start", messageId: "a1", messageMetadata: { remaining: 19 } },
+    { type: "start-step" },
+    { type: "tool-input-available", toolCallId: "c1", toolName: "run_projection", input: { scenarios: ["kpr"] } },
+    { type: "tool-output-available", toolCallId: "c1", output: { view, summary: {} } },
+    { type: "finish-step" },
+    { type: "start-step" },
+    { type: "text-start", id: "t1" },
+    { type: "text-delta", id: "t1", delta: "DP rumahmu terkumpul Agustus 2028; rumah dibeli Februari 2029." },
+    { type: "text-end", id: "t1" },
+    { type: "finish-step" },
+    { type: "data-check", data: { unverified: ["Rp 12 juta"] } },
+    { type: "finish" },
+  ];
+  return chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+}
+
+test("assistant asks for consent, then renders a projection card from a tool result", async ({ page }) => {
+  let body: { consent?: boolean; locale?: string } = {};
+  await page.route("**/api/chat", async (route) => {
+    body = route.request().postDataJSON();
+    await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream", "x-vercel-ai-ui-message-stream": "v1" }, body: fakeChatStream() });
+  });
+  await page.goto("/id/assistant");
+  await expect(page.getByRole("heading", { name: "Sebelum mulai" })).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
+  await page.getByRole("button", { name: "Setuju dan mulai" }).click();
+
+  await page.getByRole("button", { name: "Kapan aku bisa DP rumah?" }).click();
+  await expect(page.getByText("DP rumahmu terkumpul Agustus 2028")).toBeVisible();
+  expect(body).toMatchObject({ consent: true, locale: "id" });
+  await expect(page.getByRole("heading", { name: "Proyeksi dana likuid" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Dana likuid, 10 tahun/ })).toBeVisible();
+  await expect(page.getByRole("note")).toContainText("Rp 12 juta");
+  await expect(page.getByText("Sisa 19 pesan hari ini")).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
+
+  await page.getByRole("link", { name: "Buka di Simulator" }).click();
+  await expect(page).toHaveURL(/\/id\/simulate\?scenario=kpr$/);
+  await expect(page.getByRole("button", { name: /KPR/, pressed: true })).toBeVisible();
 });

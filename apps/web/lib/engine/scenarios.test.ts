@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EngineInput } from "./types";
-import { buildInputs, monthsBetween, ratioZone } from "./scenarios";
+import { buildInputs, defaultSaving, monthsBetween, ratioZone, simulatorQuery } from "./scenarios";
 
 const base: EngineInput = {
   start_month: "2026-12",
@@ -39,5 +39,19 @@ describe("helpers", () => {
 
   it("uses the same ratio zones as the API", () => {
     expect([ratioZone(0.2999), ratioZone(0.3), ratioZone(0.35)]).toEqual(["ok", "warn", "danger"]);
+  });
+});
+
+describe("simulatorQuery", () => {
+  const defaults = { saving: defaultSaving(base), annualReturn: base.annual_return, inflation: base.inflation, scenarios: [] };
+
+  it("is empty for the simulator defaults", () => {
+    expect(defaultSaving(base)).toBe(6_300_000);
+    expect(simulatorQuery(base, defaults)).toEqual({});
+  });
+
+  it("writes only changed params, percents as percent numbers", () => {
+    expect(simulatorQuery(base, { ...defaults, saving: 8_000_000, annualReturn: 0.075, scenarios: ["kpr", "dip"] }))
+      .toEqual({ saving: "8000000", return: "7.5", scenario: "kpr,dip" });
   });
 });

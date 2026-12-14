@@ -1,7 +1,14 @@
-import { getTranslations } from "next-intl/server";
-import { ComingSoon } from "@/components/ui/ComingSoon";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { Metadata } from "next";
+import { KiraView } from "@/features/kira/KiraView";
+import type { AppLocale } from "@/lib/money";
 
-export default async function Page() {
-  const t = await getTranslations("Nav");
-  return <ComingSoon page={t("kira")} week={5} />;
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Kira");
+  return { title: t("metaTitle") };
+}
+
+export default async function AssistantPage() {
+  const locale = (await getLocale()) as AppLocale;
+  return <KiraView locale={locale} />;
 }

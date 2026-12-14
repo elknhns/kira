@@ -1052,7 +1052,7 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 3. Batas desimal vs float. **Ditulis:** `docs/adr/0003-decimal-boundary.md`.
 4. Engine Go → WASM (TinyGo vs Go standar, ukuran terukur). **Ditulis:** `docs/adr/0004-engine-wasm.md` (Go standar tanpa `encoding/json` di WASM, 468 KB brotli).
 4b. Component primitives: shadcn/Radix sebagai fondasi + React Aria untuk input nominal & tanggal (dibanding MUI, Ant Design, Mantine, Headless UI, Ark UI, Base UI).
-5. Arsitektur AI: tool, bukan hitungan LLM; batasan "bukan nasihat investasi".
+5. Arsitektur AI: tool, bukan hitungan LLM; batasan "bukan nasihat investasi". **Ditulis:** `docs/adr/0005-ai-assistant-tools.md` (tool `{view, summary}`, cek angka pasca-jawaban, kuota di modul `aiquota`).
 6. Lokasi tiap jenis state di frontend.
 7. Auth: Better Auth + JWT/JWKS ke Go.
 8. Hosting: Vercel (Next.js + Go Functions) + Neon, region Singapura; API Go portabel via `http.Handler` + Dockerfile (dibanding Railway, Fly.io).

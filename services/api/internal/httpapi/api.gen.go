@@ -238,6 +238,28 @@ type AccountList struct {
 // AccountType defines model for AccountType.
 type AccountType string
 
+// AiClient defines model for AiClient.
+type AiClient struct {
+	// Client Hash IP pengunjung (bukan IP mentah)
+	Client string `json:"client"`
+}
+
+// AiQuota defines model for AiQuota.
+type AiQuota struct {
+	// RemainingToday Sisa pesan client ini hari ini
+	RemainingToday int `json:"remaining_today"`
+}
+
+// AiUsage defines model for AiUsage.
+type AiUsage struct {
+	Client string `json:"client"`
+
+	// CostUsd Biaya dalam USD sebagai string desimal (maks. 6 angka di belakang koma).
+	CostUsd   string `json:"cost_usd"`
+	TokensIn  int    `json:"tokens_in"`
+	TokensOut int    `json:"tokens_out"`
+}
+
 // Cashflow defines model for Cashflow.
 type Cashflow struct {
 	Currency Currency `json:"currency"`
@@ -494,6 +516,16 @@ type Goal struct {
 	TargetDate *openapi_types.Date `json:"target_date,omitempty"`
 }
 
+// GoalHit defines model for GoalHit.
+type GoalHit struct {
+	Id string `json:"id"`
+
+	// Month Bulan tujuan tercapai; null = tidak dalam horizon
+	Month   *string `json:"month"`
+	OnTrack bool    `json:"on_track"`
+	Target  float64 `json:"target"`
+}
+
 // GoalList defines model for GoalList.
 type GoalList struct {
 	Goals []Goal `json:"goals"`
@@ -531,6 +563,17 @@ type Installment struct {
 	Remaining   Money              `json:"remaining"`
 	StartMonth  openapi_types.Date `json:"start_month"`
 	TenorMonths int                `json:"tenor_months"`
+}
+
+// KprResult defines model for KprResult.
+type KprResult struct {
+	InstallmentRatio float64 `json:"installment_ratio"`
+	Loan             float64 `json:"loan"`
+	Month            *string `json:"month"`
+	Monthly          float64 `json:"monthly"`
+	MonthsPaid       int     `json:"months_paid"`
+	Price            float64 `json:"price"`
+	Upfront          float64 `json:"upfront"`
 }
 
 // MarketSnapshot Field yang belum punya data (mis. kurs belum pernah diambil) tidak dikirim.
@@ -632,6 +675,21 @@ type Problem struct {
 
 	// Type Example: about:blank
 	Type string `json:"type"`
+}
+
+// ProjectionPoint defines model for ProjectionPoint.
+type ProjectionPoint struct {
+	Month   string  `json:"month"`
+	Nominal float64 `json:"nominal"`
+	Real    float64 `json:"real"`
+}
+
+// ProjectionResult Sama dengan engine.Result (packages/engine/project.go).
+type ProjectionResult struct {
+	FirstShortfall *string           `json:"first_shortfall"`
+	Goals          []GoalHit         `json:"goals"`
+	Kpr            *KprResult        `json:"kpr,omitempty"`
+	Points         []ProjectionPoint `json:"points"`
 }
 
 // Rule defines model for Rule.
@@ -831,8 +889,17 @@ type GetNetWorthParams struct {
 	Months *int `form:"months,omitempty" json:"months,omitempty"`
 }
 
+// TakeAiQuotaJSONRequestBody defines body for TakeAiQuota for application/json ContentType.
+type TakeAiQuotaJSONRequestBody = AiClient
+
+// RecordAiUsageJSONRequestBody defines body for RecordAiUsage for application/json ContentType.
+type RecordAiUsageJSONRequestBody = AiUsage
+
 // PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
 type PreviewRuleJSONRequestBody = RulePreviewRequest
 
 // RunRuleJSONRequestBody defines body for RunRule for application/json ContentType.
 type RunRuleJSONRequestBody = RuleRunRequest
+
+// RunSimulationJSONRequestBody defines body for RunSimulation for application/json ContentType.
+type RunSimulationJSONRequestBody = EngineInput

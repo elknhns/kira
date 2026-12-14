@@ -154,6 +154,7 @@ type AiquotaAiUsageDaily struct {
 	TokensIn  int32
 	TokensOut int32
 	CostUsd   decimal.Decimal
+	Client    string
 }
 
 type ApiIdempotencyKey struct {

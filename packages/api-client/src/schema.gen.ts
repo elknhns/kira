@@ -271,6 +271,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/simulation/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Jalankan engine simulasi native (dipakai tool AI); hasilnya identik dengan WASM di browser
+         * @description Body adalah input engine lengkap (baseline + parameter + skenario), dirakit oleh web memakai preset yang sama dengan simulator. Angka float, bukan pembukuan.
+         */
+        post: operations["runSimulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ambil jatah satu pesan AI sebelum memanggil LLM
+         * @description Mencatat satu pesan bila masih di bawah batas harian (per client dan total) dan budget bulanan. Ditolak dengan 429 AI_DAILY_LIMIT atau AI_BUDGET_EXHAUSTED. Dipanggil route chat di web, bukan browser.
+         */
+        post: operations["takeAiQuota"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catat token & biaya satu jawaban AI (isi percakapan tidak disimpan) */
+        post: operations["recordAiUsage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -675,6 +732,57 @@ export interface components {
         NewsList: {
             items: components["schemas"]["NewsItem"][];
         };
+        ProjectionPoint: {
+            month: string;
+            /** Format: double */
+            nominal: number;
+            /** Format: double */
+            real: number;
+        };
+        GoalHit: {
+            id: string;
+            /** @description Bulan tujuan tercapai; null = tidak dalam horizon */
+            month: string | null;
+            /** Format: double */
+            target: number;
+            on_track: boolean;
+        };
+        KprResult: {
+            month: string | null;
+            /** Format: double */
+            price: number;
+            /** Format: double */
+            upfront: number;
+            /** Format: double */
+            loan: number;
+            /** Format: double */
+            monthly: number;
+            months_paid: number;
+            /** Format: double */
+            installment_ratio: number;
+        };
+        /** @description Sama dengan engine.Result (packages/engine/project.go). */
+        ProjectionResult: {
+            points: components["schemas"]["ProjectionPoint"][];
+            goals: components["schemas"]["GoalHit"][];
+            kpr?: components["schemas"]["KprResult"];
+            first_shortfall: string | null;
+        };
+        AiClient: {
+            /** @description Hash IP pengunjung (bukan IP mentah) */
+            client: string;
+        };
+        AiQuota: {
+            /** @description Sisa pesan client ini hari ini */
+            remaining_today: number;
+        };
+        AiUsage: {
+            client: string;
+            tokens_in: number;
+            tokens_out: number;
+            /** @description Biaya dalam USD sebagai string desimal (maks. 6 angka di belakang koma). */
+            cost_usd: string;
+        };
         Problem: {
             /** @example about:blank */
             type: string;
@@ -1045,6 +1153,79 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NewsList"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    runSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EngineInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectionResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    takeAiQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiClient"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuota"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    recordAiUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiUsage"];
+            };
+        };
+        responses: {
+            /** @description Tercatat */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

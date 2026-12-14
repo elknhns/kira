@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"kira/services/api/internal/aiquota"
 	"kira/services/api/internal/budget"
 	"kira/services/api/internal/credit"
 	"kira/services/api/internal/goals"
@@ -28,6 +29,7 @@ type App struct {
 	Goals   *goals.Goals
 	Sim     *sim.Sim
 	Budget  *budget.Budget
+	Quota   *aiquota.Quota
 	Handler http.Handler
 }
 
@@ -42,9 +44,10 @@ func New(ctx context.Context, cfg platform.Config) (*App, error) {
 	a.Goals = goals.New(db, a.Ledger)
 	a.Sim = sim.New(a.Reports, a.Credit, a.Goals)
 	a.Budget = budget.New(db, a.Ledger)
+	a.Quota = aiquota.New(db, aiquota.Limits{PerClientDaily: cfg.AIPerClientDaily, TotalDaily: cfg.AITotalDaily, MonthlyBudget: cfg.AIMonthlyBudget})
 	a.Handler = httpapi.Router(httpapi.Deps{
 		DB: db, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, Goals: a.Goals, Sim: a.Sim,
-		Budget: a.Budget, Market: a.Market, DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
+		Budget: a.Budget, Market: a.Market, Quota: a.Quota, DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
 	})
 	return a, nil
 }

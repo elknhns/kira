@@ -24,6 +24,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"kira/packages/engine"
+	"kira/services/api/internal/aiquota"
 	"kira/services/api/internal/budget"
 	"kira/services/api/internal/credit"
 	"kira/services/api/internal/goals"
@@ -42,6 +44,7 @@ type Deps struct {
 	Sim        *sim.Sim
 	Budget     *budget.Budget
 	Market     *market.Market
+	Quota      *aiquota.Quota
 	DemoUserID uuid.UUID
 	JobsSecret string // kosong = endpoint /internal/jobs mati
 	Now        func() time.Time
@@ -67,6 +70,9 @@ func Router(d Deps) http.Handler {
 		r.Get("/debts", s.getDebts)
 		r.Get("/goals", s.listGoals)
 		r.Get("/simulation/baseline", s.simulationBaseline)
+		r.Post("/simulation/run", s.runSimulation)
+		r.Post("/ai/quota", s.takeAiQuota)
+		r.Post("/ai/usage", s.recordAiUsage)
 		r.Get("/reports/net-worth", s.netWorth)
 		r.Get("/reports/cashflow", s.cashflow)
 		r.Get("/envelopes", s.listEnvelopes)
@@ -203,8 +209,13 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusForbidden, "DEMO_READ_ONLY", "Akun demo hanya-baca", "Dry-run dan simulasi tetap bisa dipakai.")
 	case errors.Is(err, budget.ErrTriggerNotFound):
 		writeProblem(w, http.StatusNotFound, "TRIGGER_NOT_FOUND", "Jurnal gaji tidak ditemukan", "")
-	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, goals.ErrGoalInvalid), errors.Is(err, budget.ErrInvalidRule), errors.Is(err, errBadParam):
+	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, goals.ErrGoalInvalid), errors.Is(err, budget.ErrInvalidRule), errors.Is(err, errBadParam),
+		errors.Is(err, engine.ErrInvalidInput), errors.Is(err, aiquota.ErrInvalidUsage):
 		writeProblem(w, http.StatusBadRequest, "INVALID_REQUEST", "Permintaan tidak valid", err.Error())
+	case errors.Is(err, aiquota.ErrDailyLimit):
+		writeProblem(w, http.StatusTooManyRequests, "AI_DAILY_LIMIT", "Batas pesan AI hari ini tercapai", "")
+	case errors.Is(err, aiquota.ErrBudgetExhausted):
+		writeProblem(w, http.StatusTooManyRequests, "AI_BUDGET_EXHAUSTED", "Kuota AI demo bulan ini habis", "")
 	case errors.Is(err, market.ErrRateUnavailable):
 		writeProblem(w, http.StatusServiceUnavailable, "RATE_UNAVAILABLE", "Kurs belum tersedia", "")
 	default:

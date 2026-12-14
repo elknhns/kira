@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/google/uuid"
 	pgxdecimal "github.com/jackc/pgx-shopspring-decimal"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/shopspring/decimal"
 )
 
 // Config dibaca dari environment variable (lihat .env.example di root repo).
@@ -23,6 +25,10 @@ type Config struct {
 	DemoUserID uuid.UUID
 	// JobsSecret melindungi /internal/jobs/* (dipanggil penjadwal). Kosong = endpoint mati.
 	JobsSecret string
+	// Batas asisten AI (aiquota). Budget di bawah batas keras AI Gateway (US$10/bulan).
+	AIPerClientDaily int             // AI_DAILY_MESSAGES_PER_CLIENT, default 20
+	AITotalDaily     int             // AI_DAILY_MESSAGES_TOTAL, default 500
+	AIMonthlyBudget  decimal.Decimal // AI_MONTHLY_BUDGET_USD, default 8
 }
 
 func LoadConfig() (Config, error) {
@@ -41,6 +47,18 @@ func LoadConfig() (Config, error) {
 		return cfg, fmt.Errorf("DEMO_USER_ID tidak valid: %w", err)
 	}
 	cfg.DemoUserID = id
+	if cfg.AIPerClientDaily, err = envInt("AI_DAILY_MESSAGES_PER_CLIENT", 20); err != nil {
+		return cfg, err
+	}
+	if cfg.AITotalDaily, err = envInt("AI_DAILY_MESSAGES_TOTAL", 500); err != nil {
+		return cfg, err
+	}
+	cfg.AIMonthlyBudget = decimal.NewFromInt(8)
+	if v := os.Getenv("AI_MONTHLY_BUDGET_USD"); v != "" {
+		if cfg.AIMonthlyBudget, err = decimal.NewFromString(v); err != nil {
+			return cfg, fmt.Errorf("AI_MONTHLY_BUDGET_USD tidak valid: %w", err)
+		}
+	}
 	return cfg, nil
 }
 
@@ -72,4 +90,16 @@ func InTx(ctx context.Context, db *pgxpool.Pool, fn func(pgx.Tx) error) error {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func envInt(name string, def int) (int, error) {
+	v := os.Getenv(name)
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("%s harus bilangan bulat ≥ 0", name)
+	}
+	return n, nil
 }

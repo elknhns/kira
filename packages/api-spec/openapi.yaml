@@ -230,6 +230,57 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/NewsList" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/simulation/run:
+    post:
+      operationId: runSimulation
+      summary: Jalankan engine simulasi native (dipakai tool AI); hasilnya identik dengan WASM di browser
+      description: >-
+        Body adalah input engine lengkap (baseline + parameter + skenario), dirakit oleh web
+        memakai preset yang sama dengan simulator. Angka float, bukan pembukuan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EngineInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectionResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/ai/quota:
+    post:
+      operationId: takeAiQuota
+      summary: Ambil jatah satu pesan AI sebelum memanggil LLM
+      description: >-
+        Mencatat satu pesan bila masih di bawah batas harian (per client dan total) dan budget
+        bulanan. Ditolak dengan 429 AI_DAILY_LIMIT atau AI_BUDGET_EXHAUSTED. Dipanggil route
+        chat di web, bukan browser.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiClient" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiQuota" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/ai/usage:
+    post:
+      operationId: recordAiUsage
+      summary: Catat token & biaya satu jawaban AI (isi percakapan tidak disimpan)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiUsage" }
+      responses:
+        "204": { description: Tercatat }
+        default: { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -704,6 +755,66 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/NewsItem" }
+    ProjectionPoint:
+      type: object
+      required: [month, nominal, real]
+      properties:
+        month: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
+        nominal: { type: number, format: double }
+        real: { type: number, format: double }
+    GoalHit:
+      type: object
+      required: [id, month, target, on_track]
+      properties:
+        id: { type: string }
+        month: { type: string, nullable: true, description: Bulan tujuan tercapai; null = tidak dalam horizon }
+        target: { type: number, format: double }
+        on_track: { type: boolean }
+    KprResult:
+      type: object
+      required: [month, price, upfront, loan, monthly, months_paid, installment_ratio]
+      properties:
+        month: { type: string, nullable: true }
+        price: { type: number, format: double }
+        upfront: { type: number, format: double }
+        loan: { type: number, format: double }
+        monthly: { type: number, format: double }
+        months_paid: { type: integer }
+        installment_ratio: { type: number, format: double }
+    ProjectionResult:
+      type: object
+      description: Sama dengan engine.Result (packages/engine/project.go).
+      required: [points, goals, first_shortfall]
+      properties:
+        points:
+          type: array
+          items: { $ref: "#/components/schemas/ProjectionPoint" }
+        goals:
+          type: array
+          items: { $ref: "#/components/schemas/GoalHit" }
+        kpr: { $ref: "#/components/schemas/KprResult" }
+        first_shortfall: { type: string, nullable: true }
+    AiClient:
+      type: object
+      required: [client]
+      properties:
+        client: { type: string, maxLength: 64, description: Hash IP pengunjung (bukan IP mentah) }
+    AiQuota:
+      type: object
+      required: [remaining_today]
+      properties:
+        remaining_today: { type: integer, description: Sisa pesan client ini hari ini }
+    AiUsage:
+      type: object
+      required: [client, tokens_in, tokens_out, cost_usd]
+      properties:
+        client: { type: string, maxLength: 64 }
+        tokens_in: { type: integer, minimum: 0 }
+        tokens_out: { type: integer, minimum: 0 }
+        cost_usd:
+          type: string
+          pattern: '^\d+(\.\d{1,6})?$'
+          description: Biaya dalam USD sebagai string desimal (maks. 6 angka di belakang koma).
     Problem:
       type: object
       required: [type, title, status, code]

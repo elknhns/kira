@@ -9,13 +9,11 @@ import { DataTable } from "@/components/ui/DataTable";
 import { Meter } from "@/components/ui/Meter";
 import { Slider } from "@/components/ui/Slider";
 import { useSimParams, type View } from "@/lib/engine/params";
-import { DIP_PRESET, KPR_PRESET, buildInputs, monthsBetween, ratioZone, type ScenarioId } from "@/lib/engine/scenarios";
+import { DIP_PRESET, KPR_PRESET, SAVING_STEP, buildInputs, defaultSaving as defaultSavingOf, monthsBetween, ratioZone, type ScenarioId } from "@/lib/engine/scenarios";
 import type { ProjectionResult } from "@/lib/engine/types";
 import { useProjection } from "@/lib/engine/useProjection";
 import { formatDate, formatMonthLong } from "@/lib/format/date";
 import { formatMoney, formatMoneyCompact, formatPercent, type AppLocale } from "@/lib/money";
-
-const SAVING_STEP = 50_000;
 
 /** Nominal hasil simulasi (float) ditampilkan sebagai rupiah utuh. */
 function useMoney(locale: AppLocale) {
@@ -33,7 +31,7 @@ export function SimulatorView({ baseline, locale }: { baseline: SimulationBaseli
   const [params, setParams] = useSimParams();
   const base = baseline.input;
 
-  const defaultSaving = Math.round(base.monthly_saving / SAVING_STEP) * SAVING_STEP;
+  const defaultSaving = defaultSavingOf(base);
   const saving = params.saving ?? defaultSaving;
   const annualReturn = (params.return ?? base.annual_return * 100) / 100;
   const inflation = (params.inflation ?? base.inflation * 100) / 100;
@@ -135,7 +133,7 @@ export function SimulatorView({ baseline, locale }: { baseline: SimulationBaseli
   );
 }
 
-function ChartBlock({ baseResult, scenarioResult, view, locale, focusIndex, focusName }: {
+export function ChartBlock({ baseResult, scenarioResult, view, locale, focusIndex, focusName }: {
   baseResult: ProjectionResult;
   scenarioResult?: ProjectionResult;
   view: View;
