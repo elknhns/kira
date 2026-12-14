@@ -25,6 +25,17 @@ const SECTION = "px-5 py-20 sm:px-8 md:py-28";
 const INNER = "mx-auto flex w-full max-w-6xl flex-col gap-12";
 const H2 = "max-w-4xl text-3xl font-extrabold leading-tight tracking-tight md:text-5xl";
 
+/** Ganti kata "Kira" di copy dengan wordmark (alt "Kira", jadi pembaca layar tetap membaca katanya). */
+function withLogo(text: string, dark = false, size = "1.1em"): ReactNode {
+  const parts = text.split(/\bKira\b/);
+  if (parts.length === 1) return text;
+  return parts.flatMap((part, i) => i === 0 ? [part] : [
+    <Image key={i} src={dark ? "/kira-wordmark-white.svg" : "/kira-wordmark.svg"} alt="Kira" width={39} height={20}
+      className="inline-block w-auto align-[-0.18em]" style={{ height: size }} />,
+    part,
+  ]);
+}
+
 function Eyebrow({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
   return (
     <p className={`text-xs font-bold uppercase tracking-[0.14em] md:text-sm ${dark ? "text-mint" : "text-primary"}`}>
@@ -142,7 +153,7 @@ export async function AboutView() {
             <div className="flex min-w-0 flex-1 flex-col gap-7">
               <Eyebrow dark>{t("heroEyebrow")}</Eyebrow>
               <h1 className="text-[2.75rem] font-extrabold leading-[1.02] tracking-tight md:text-7xl">{t("heroTitle")}</h1>
-              <p className="max-w-2xl text-lg leading-relaxed text-[#cfe9e4] md:text-xl">{t("heroLead")}</p>
+              <p className="max-w-2xl text-lg leading-relaxed text-[#cfe9e4] md:text-xl">{withLogo(t("heroLead"), true)}</p>
               <Ctas t={t} />
               <p className="text-sm text-[#9fd3ca]">{t("heroNote")}</p>
             </div>
@@ -188,7 +199,7 @@ export async function AboutView() {
               <h2 id="gap-title" className={H2}>{t("gapTitle")}</h2>
               <figure className="mt-3 rounded-[20px] bg-bg p-7">
                 <blockquote className="text-xl font-medium leading-relaxed">{t("gapQuote")}</blockquote>
-                <figcaption className="mt-3.5 text-sm font-semibold text-muted">{t("gapQuoteBy")}</figcaption>
+                <figcaption className="mt-3.5 text-sm font-semibold text-muted">{withLogo(t("gapQuoteBy"))}</figcaption>
               </figure>
             </div>
             <dl className="flex min-w-0 flex-1 flex-col gap-3.5">
@@ -198,8 +209,10 @@ export async function AboutView() {
                   <dd className="text-base leading-relaxed">{t(v)}</dd>
                 </div>
               ))}
-              <div className="flex flex-col gap-1 rounded-[20px] bg-hero p-6 text-white sm:flex-row sm:gap-5">
-                <dt className="text-sm font-extrabold text-mint sm:w-40 sm:shrink-0">{t("gapKira")}</dt>
+              <div className="flex flex-col gap-2 rounded-[20px] bg-hero p-6 text-white sm:flex-row sm:items-center sm:gap-5">
+                <dt className="flex items-center sm:w-40 sm:shrink-0">
+                  <Image src="/kira-wordmark-white.svg" alt={t("gapKira")} width={86} height={44} />
+                </dt>
                 <dd className="text-base leading-relaxed">{t("gapKiraText")}</dd>
               </div>
             </dl>
@@ -210,7 +223,7 @@ export async function AboutView() {
         <section id="product" aria-labelledby="pillars-title" className={SECTION}>
           <div className={INNER}>
             <div className="flex max-w-4xl flex-col gap-4">
-              <Eyebrow>{t("pillarsEyebrow")}</Eyebrow>
+              <Eyebrow>{withLogo(t("pillarsEyebrow"), false, "1.5em")}</Eyebrow>
               <h2 id="pillars-title" className={H2}>{t("pillarsTitle")}</h2>
               <p className="text-lg leading-relaxed text-muted">{t("pillarsLead")}</p>
             </div>
@@ -220,7 +233,7 @@ export async function AboutView() {
                   <span className={`self-start rounded-full px-2.5 py-1 text-xs font-bold ${p.next ? "bg-warn-bg text-warn-fg" : "bg-ok-bg text-ok-fg"}`}>
                     {p.next ? t("statusNext") : t("statusLive")}
                   </span>
-                  <h3 className="text-xl font-extrabold">{p.title}</h3>
+                  <h3 className="text-xl font-extrabold">{withLogo(p.title, p.next)}</h3>
                   <p className={`text-base leading-relaxed ${p.next ? "text-[#cfe9e4]" : "text-muted"}`}>{p.text}</p>
                 </li>
               ))}
@@ -307,7 +320,7 @@ export async function AboutView() {
               {weeks.map((w) => (
                 <li key={w.label} className={`flex flex-col gap-2 rounded-[20px] p-6 ${w.done ? "bg-hero text-white" : "border border-line bg-surface"}`}>
                   <p className={`text-sm font-bold ${w.done ? "text-mint" : w.next ? "text-warn-fg" : "text-muted"}`}>{w.label}</p>
-                  <h3 className="text-lg font-extrabold">{w.title}</h3>
+                  <h3 className="text-lg font-extrabold">{withLogo(w.title, w.done)}</h3>
                   <p className={`text-base leading-relaxed ${w.done ? "text-[#cfe9e4]" : "text-muted"}`}>{w.text}</p>
                 </li>
               ))}
@@ -322,7 +335,7 @@ export async function AboutView() {
           <div className="flex max-w-4xl flex-col items-start gap-6">
             <Eyebrow dark>{t("ctaEyebrow")}</Eyebrow>
             <h2 className="text-4xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">{t("ctaTitle")}</h2>
-            <p className="text-lg leading-relaxed text-[#cfe9e4] md:text-xl">{t("ctaLead")}</p>
+            <p className="text-lg leading-relaxed text-[#cfe9e4] md:text-xl">{withLogo(t("ctaLead"), true)}</p>
             <Ctas t={t} />
           </div>
           <div className="flex flex-col gap-3 border-t border-[#1f5a53] pt-8 text-sm leading-relaxed text-[#9fd3ca]">
@@ -338,7 +351,7 @@ export async function AboutView() {
               ))}
             </ol>
             <div className="flex flex-wrap justify-between gap-4 pt-4">
-              <p>{t("disclaimer")}</p>
+              <p>{withLogo(t("disclaimer"), true, "1.2em")}</p>
               <p>© 2026 Elkana Hans Widersen · <a href={GITHUB} className="text-mint underline">{t("sourceCode")}</a></p>
             </div>
           </div>
