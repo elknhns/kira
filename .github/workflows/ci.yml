@@ -152,6 +152,10 @@ jobs:
         run: |
           for u in /id /id/simulate /id/assistant; do curl -sf -o /dev/null "http://localhost:3000$u"; curl -sf -o /dev/null "http://localhost:3000$u"; done
           pnpm dlx @lhci/cli@0.17.0 autorun --config=perf/lighthouserc.json
+      - name: Anotasi Lighthouse
+        if: always()
+        working-directory: apps/web
+        run: node perf/annotate.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
