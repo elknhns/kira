@@ -6,6 +6,7 @@
   "Header": {
     "tagline": "Asisten Keuangan",
     "demo": "Mode demo · hanya baca",
+    "demoShort": "Demo",
     "language": "Bahasa",
     "switchLanguageLabel": "Ganti bahasa ke English",
     "about": "Tentang Kira"

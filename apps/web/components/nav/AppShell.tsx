@@ -24,7 +24,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
             <Image src="/kira-wordmark.svg" alt="Kira" width={50} height={26} />
           </Link>
           <div className="flex items-center gap-2">
-            <span className="rounded-input bg-warn-bg px-2 py-1 text-[11px] font-bold text-warn-fg">{t("demo")}</span>
+            <span title={t("demo")} className="rounded-input bg-warn-bg px-2 py-1 text-[11px] font-bold text-warn-fg">{t("demoShort")}</span>
             <Suspense fallback={<span className="h-11 w-[86px]" />}>
               <LanguageSwitch />
             </Suspense>
