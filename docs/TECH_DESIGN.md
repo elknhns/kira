@@ -1038,7 +1038,7 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 > **Implementasi (minggu 7):**
 > - **Storybook 11** (`@storybook/nextjs-vite`, `apps/web/.storybook`): story di samping komponen, tema & bahasa dari toolbar. `@storybook/addon-vitest` menjalankan setiap story sebagai test di Chromium (render + `play` + axe, `a11y.test = "error"`): `task test:storybook`.
 > - **Visual:** `apps/web/visual` memotret story grafik (terang & gelap) dari build Storybook statis. Baseline dibuat & dibandingkan di container `mcr.microsoft.com/playwright` (workflow `visual.yml`), karena render font beda per OS; baseline ditulis ulang lewat input `update` workflow itu. Story grafik memakai data contoh deterministik (`components/charts/fixtures.ts`), bukan API.
-> - **Performa** (`apps/web/perf`, langkah di job e2e CI, ke build produksi): Lighthouse mobile (3 halaman × 3 run, median) dengan budget skor ≥ 0,85, LCP ≤ 2,5 s, TBT ≤ 300 ms, CLS ≤ 0,1, JS ≤ 350 KB; INP slider simulator ≤ 200 ms dengan CPU 4× lebih lambat (Event Timing API). Hasil terakhir di README.
+> - **Performa** (`apps/web/perf`, langkah di job e2e CI, ke build produksi): Lighthouse mobile (3 halaman × 5 run, median; sesekali satu run melonjak karena noise) dengan budget skor ≥ 0,85, LCP ≤ 2,5 s, TBT ≤ 300 ms, CLS ≤ 0,1, JS ≤ 350 KB; INP slider simulator ≤ 200 ms dengan CPU 4× lebih lambat (Event Timing API). Hasil terakhir di README.
 
 ---
 

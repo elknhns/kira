@@ -3,6 +3,7 @@ module kira/services/api
 go 1.26.0
 
 require (
+	github.com/getsentry/sentry-go v0.50.1
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx-shopspring-decimal v0.0.0-20220624020537-1d36b5a1853e
@@ -11,10 +12,7 @@ require (
 	github.com/shopspring/decimal v1.6.0
 )
 
-require (
-	github.com/getsentry/sentry-go v0.50.1 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-)
+require golang.org/x/sys v0.50.0 // indirect
 
 require (
 	github.com/getkin/kin-openapi v0.153.0 // indirect

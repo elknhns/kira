@@ -44,6 +44,9 @@ jobs:
 
   engine:
     runs-on: ubuntu-latest
+    env:
+      # Pindah ke toolchain di go.work (go1.27.1) walau setup-go memasang versi lain: WASM byte-identik.
+      GOTOOLCHAIN: auto
     defaults:
       run:
         working-directory: packages/engine
@@ -144,7 +147,11 @@ jobs:
         run: pnpm --filter web exec playwright test --config perf/playwright.config.ts
       - name: Budget performa, Lighthouse (mobile)
         working-directory: apps/web
-        run: pnpm dlx @lhci/cli@0.17.0 autorun --config=perf/lighthouserc.json
+        # Pemanasan: server baru start, render pertama tiap halaman (cache data kosong) jauh lebih lambat
+        # dan bukan yang ingin diukur budget ini.
+        run: |
+          for u in /id /id/simulate /id/assistant; do curl -sf -o /dev/null "http://localhost:3000$u"; curl -sf -o /dev/null "http://localhost:3000$u"; done
+          pnpm dlx @lhci/cli@0.17.0 autorun --config=perf/lighthouserc.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

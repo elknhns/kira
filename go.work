@@ -1,5 +1,9 @@
 go 1.26.0
 
+// Sama dengan packages/engine/go.mod: di mode workspace baris ini yang menentukan versi Go,
+// dan engine.wasm hanya byte-identik bila dibangun dengan toolchain yang sama.
+toolchain go1.27.1
+
 use (
 	./packages/engine
 	./services/api
