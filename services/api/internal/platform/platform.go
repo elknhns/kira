@@ -29,10 +29,20 @@ type Config struct {
 	AIPerClientDaily int             // AI_DAILY_MESSAGES_PER_CLIENT, default 20
 	AITotalDaily     int             // AI_DAILY_MESSAGES_TOTAL, default 500
 	AIMonthlyBudget  decimal.Decimal // AI_MONTHLY_BUDGET_USD, default 8
+	// Sentry (error monitoring). Kosong = mati. Diisi integrasi Sentry di Vercel Marketplace.
+	SentryDSN     string // SENTRY_DSN
+	SentryEnv     string // VERCEL_ENV (production/preview), default "development"
+	SentryRelease string // VERCEL_GIT_COMMIT_SHA
 }
 
 func LoadConfig() (Config, error) {
-	cfg := Config{DatabaseURL: os.Getenv("DATABASE_URL"), Addr: os.Getenv("ADDR"), JobsSecret: os.Getenv("JOBS_SECRET")}
+	cfg := Config{
+		DatabaseURL: os.Getenv("DATABASE_URL"), Addr: os.Getenv("ADDR"), JobsSecret: os.Getenv("JOBS_SECRET"),
+		SentryDSN: os.Getenv("SENTRY_DSN"), SentryEnv: os.Getenv("VERCEL_ENV"), SentryRelease: os.Getenv("VERCEL_GIT_COMMIT_SHA"),
+	}
+	if cfg.SentryEnv == "" {
+		cfg.SentryEnv = "development"
+	}
 	if cfg.DatabaseURL == "" {
 		return cfg, errors.New("DATABASE_URL wajib diisi")
 	}

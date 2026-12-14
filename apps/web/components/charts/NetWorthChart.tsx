@@ -90,9 +90,9 @@ function Plot({ width, points, locale, todayLabel }: { width: number; points: Ne
           onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setActive(null)} />
       </svg>
       {a && active !== null && (
-        <div className="pointer-events-none absolute top-0 rounded-input bg-text px-2.5 py-1.5 text-xs text-white shadow"
+        <div className="pointer-events-none absolute top-0 rounded-input bg-inverse px-2.5 py-1.5 text-xs text-on-inverse shadow"
           style={{ left: Math.min(Math.max(xAt(active) - 70, 0), width - 140), width: 140 }}>
-          <div className="text-white/70">{formatDate(a.date, locale)}</div>
+          <div className="text-on-inverse/70">{formatDate(a.date, locale)}</div>
           <div className="tabular font-bold">{formatMoney(a.net_worth, "IDR", locale)}</div>
         </div>
       )}

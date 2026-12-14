@@ -32,7 +32,7 @@ export function RulePreviewPanel({ ruleId, locale }: { ruleId: string; locale: A
     <div className="flex flex-col gap-4">
       {!preview && (
         <button type="button" onClick={() => run()} disabled={pending}
-          className="flex min-h-12 items-center justify-center rounded-full bg-primary px-5 font-bold text-white disabled:opacity-60">
+          className="flex min-h-12 items-center justify-center rounded-full bg-primary px-5 font-bold text-on-primary disabled:opacity-60">
           {pending ? t("previewLoading") : t("previewButton")}
         </button>
       )}

@@ -11,6 +11,12 @@
     "switchLanguageLabel": "Ganti bahasa ke English",
     "about": "Tentang Kira"
   },
+  "Theme": {
+    "label": "Tema: {current}. Ganti ke {next}",
+    "system": "Ikuti sistem",
+    "light": "Terang",
+    "dark": "Gelap"
+  },
   "Nav": {
     "label": "Navigasi utama",
     "home": "Beranda",

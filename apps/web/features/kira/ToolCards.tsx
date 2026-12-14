@@ -22,7 +22,7 @@ function Frame({ title, children, href, hrefLabel }: { title: string; children: 
     <section className="flex flex-col gap-3 rounded-card border border-line bg-bg p-4">
       <h3 className="text-sm font-extrabold">{title}</h3>
       {children}
-      <Link href={href} className="flex min-h-11 w-fit items-center rounded-full border border-primary px-4 text-sm font-bold text-primary hover:bg-primary hover:text-white">
+      <Link href={href} className="flex min-h-11 w-fit items-center rounded-full border border-primary px-4 text-sm font-bold text-primary hover:bg-primary hover:text-on-primary">
         {hrefLabel}
       </Link>
     </section>

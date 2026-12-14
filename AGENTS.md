@@ -25,6 +25,9 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - `task bi-rate:set -- -pct … -date … -url …`: setelah RDG BI (BI-Rate diisi manual, bukan scraping).
 - `task test:e2e`: smoke test Playwright + axe ke app yang sedang jalan (lokal: `PLAYWRIGHT_CHANNEL=chrome`).
 - `task check`: semua yang dicek CI.
+- `task test:storybook`: setiap story jadi test (render, `play`, a11y). Story ditulis di samping komponennya (`*.stories.tsx`); data grafik contoh di `components/charts/fixtures.ts`.
+- Grafik berubah dengan sengaja: jalankan workflow GitHub "Visual" dengan input `update` untuk menulis ulang baseline screenshot (jangan buat baseline di macOS).
+- Warna lewat token (`app/globals.css`), tidak hard-code: dark mode hanya memetakan ulang token. Teks di atas `bg-primary` memakai `text-on-primary`.
 - `task eval`: eval asisten Kira ke API lokal (butuh `AI_GATEWAY_API_KEY`, ada biaya); jalankan setelah mengubah prompt atau tool.
 
 ## Aturan yang tidak boleh dilanggar

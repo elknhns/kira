@@ -11,6 +11,12 @@
     "switchLanguageLabel": "Switch language to Bahasa Indonesia",
     "about": "About Kira"
   },
+  "Theme": {
+    "label": "Theme: {current}. Switch to {next}",
+    "system": "Match system",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "Nav": {
     "label": "Main navigation",
     "home": "Home",

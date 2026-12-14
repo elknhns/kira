@@ -87,6 +87,21 @@ tasks:
     cmds:
       - 'pnpm --filter web e2e {{.CLI_ARGS}}'
 
+  storybook:
+    desc: Storybook komponen & grafik di :6006
+    cmds:
+      - 'pnpm --filter web storybook'
+
+  test:storybook:
+    desc: Setiap story sebagai test (render, play function, a11y) di Chromium. Lokal tambahkan PLAYWRIGHT_CHANNEL=chrome
+    cmds:
+      - 'pnpm --filter web test:storybook {{.CLI_ARGS}}'
+
+  test:perf:
+    desc: Budget INP slider simulator (CPU 4×) ke app yang sedang jalan; jalankan ke build produksi (pnpm build && pnpm start)
+    cmds:
+      - 'pnpm --filter web exec playwright test --config perf/playwright.config.ts {{.CLI_ARGS}}'
+
   eval:
     desc: Eval asisten Kira ke model sungguhan (butuh Go API jalan + AI_GATEWAY_API_KEY); hasil di docs/evals.md
     cmds:

@@ -33,6 +33,32 @@ for (const locale of ["id", "en"] as const) {
   }
 }
 
+// Dark mode (minggu 7): token warna dipetakan ulang, jadi kontras harus tetap lolos axe di setiap halaman.
+for (const p of [...PAGES, { path: "/assistant", id: "Kira", en: "Kira" }]) {
+  test(`dark mode: id${p.path || "/"} passes axe`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("kira-theme", "dark"));
+    await page.goto(`/id${p.path}`);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(page.getByRole("heading", { name: p.id }).first()).toBeVisible();
+    await expectNoSeriousA11yIssues(page);
+  });
+}
+
+test("theme toggle cycles system → light → dark and survives a reload", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/en/budget");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  const toggle = page.getByRole("button", { name: /^Theme:/ }).locator("visible=true");
+  await expect(toggle).toHaveAccessibleName("Theme: Match system. Switch to Light");
+  await toggle.click();
+  await toggle.click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(toggle).toHaveAccessibleName("Theme: Dark. Switch to Match system");
+});
+
 for (const locale of ["id", "en"] as const) {
   test(`${locale}/about pitch page renders, links to the demo and passes axe`, async ({ page }) => {
     const res = await page.goto(`/${locale}/about`);

@@ -1,0 +1,16 @@
+/* Di app font dimuat next/font/local (app/[locale]/layout.tsx); di Storybook cukup @font-face biasa. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../app/fonts/PlusJakartaSans-Variable.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --font-jakarta: "Plus Jakarta Sans";
+}
+
+body {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

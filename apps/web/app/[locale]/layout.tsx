@@ -5,6 +5,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
+import { THEME_SCRIPT } from "@/components/theme/theme";
 import "../globals.css";
 
 // Di-host sendiri (OFL, lihat app/fonts/PlusJakartaSans-OFL.txt): tidak bergantung pada Google Fonts saat build.
@@ -28,7 +29,11 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
   const current = await locale();
   if (!hasLocale(routing.locales, current)) notFound();
   return (
-    <html lang={current} className={`${jakarta.variable} h-full antialiased`}>
+    // data-theme diset THEME_SCRIPT sebelum hydrate, jadi atribut <html> memang berbeda dari HTML server.
+    <html lang={current} className={`${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full font-sans">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>

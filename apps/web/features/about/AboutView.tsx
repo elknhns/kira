@@ -130,8 +130,9 @@ export async function AboutView() {
     { label: t("w78Label"), title: t("w78Title"), text: t("w78Text") },
   ];
 
+  // Landing didesain terang; tetap terang walau dark mode aktif.
   return (
-    <div className="bg-bg text-text">
+    <div data-theme="light" className="bg-bg text-text">
       {/* Hero */}
       <header className="bg-hero px-5 pb-20 pt-6 text-white sm:px-8 md:pb-24 md:pt-10">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-14 md:gap-20">

@@ -112,12 +112,12 @@ function Plot({ width, months, series, markers, locale }: {
           onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setActive(null)} />
       </svg>
       {active !== null && (
-        <div className="pointer-events-none absolute top-0 rounded-input bg-text px-2.5 py-1.5 text-xs text-white shadow"
+        <div className="pointer-events-none absolute top-0 rounded-input bg-inverse px-2.5 py-1.5 text-xs text-on-inverse shadow"
           style={{ left: Math.min(Math.max(x(active) - 85, 0), width - 170), width: 170 }}>
-          <div className="text-white/70">{formatMonthLong(months[active], locale)}</div>
+          <div className="text-on-inverse/70">{formatMonthLong(months[active], locale)}</div>
           {series.map((s) => (
             <div key={s.id} className="flex justify-between gap-2">
-              <span className="text-white/70">{s.label}</span>
+              <span className="text-on-inverse/70">{s.label}</span>
               <span className="tabular font-bold">{money(s.values[active], locale)}</span>
             </div>
           ))}

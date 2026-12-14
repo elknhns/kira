@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { SparkleIcon } from "@/components/icons";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { isActive, NAV_ITEMS } from "./items";
 
@@ -15,10 +16,11 @@ export function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface px-4 py-6 md:flex">
       <Link href="/" className="flex items-center gap-2 px-2">
-        <Image src="/kira-wordmark.svg" alt="Kira" width={62} height={32} priority />
+        <Image src="/kira-wordmark.svg" alt="Kira" width={62} height={32} priority className="dark:hidden" />
+        <Image src="/kira-wordmark-white.svg" alt="Kira" width={62} height={32} className="hidden dark:block" />
       </Link>
       <Link href="/assistant"
-        className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white hover:bg-primary/90">
+        className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary/90">
         <SparkleIcon width={18} height={18} />
         {t("askKira")}
       </Link>
@@ -43,7 +45,10 @@ export function Sidebar() {
           {th("about")}
         </Link>
         <span title={th("demo")} className="w-fit rounded-input bg-warn-bg px-2.5 py-1.5 text-xs font-bold text-warn-fg">{th("demoShort")}</span>
-        <LanguageSwitch />
+        <div className="flex items-center gap-2">
+          <LanguageSwitch />
+          <ThemeToggle />
+        </div>
       </div>
     </aside>
   );

@@ -43,3 +43,14 @@ next-env.d.ts
 # Playwright
 /test-results/
 /playwright-report/
+
+# Storybook
+storybook-static/
+*storybook.log
+
+# Visual regression
+/visual/results/
+/visual/report/
+/perf/lighthouse/
+/.lighthouseci/
+*.core

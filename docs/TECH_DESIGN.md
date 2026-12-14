@@ -999,6 +999,7 @@ flowchart TD
 - **Status tidak hanya dibedakan dengan warna.** Selalu ada label teks (Aman, Waspada, Jebol).
 - **Grafik punya `aria-label`** dan tombol "Lihat sebagai tabel" (sudah ada di Simulasi desktop).
 - **Dark mode** (minggu 7) cukup memetakan ulang token.
+  - **Implementasi:** `app/globals.css` punya token terang (`:root`, `[data-theme=light]`) dan gelap (`[data-theme=dark]`). Skrip inline di `<head>` memasang `data-theme` sebelum paint dari pilihan di `localStorage` (Sistem/Terang/Gelap, tombol di sidebar & header HP). Token baru: `on-primary` (teks di atas primary; gelap di dark mode karena primary jadi lebih terang `#2DD4BF`) dan `inverse`/`on-inverse` (tooltip grafik). Landing tetap terang (`data-theme="light"` di pembungkusnya). Kontras dicek axe di setiap halaman dalam mode gelap.
 - **Tidak memakai design system perusahaan mana pun.** Kira punya token dan komponennya sendiri karena ini proyek portfolio pribadi. Memakai brand atau aset milik perusahaan di portfolio publik berisiko soal hak kekayaan intelektual dan bisa terlihat seperti produk resmi.
 
 ---
@@ -1034,6 +1035,11 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 | AI | eval set (§8.4) | Angka karangan, rekomendasi produk, bahasa salah |
 | Performa | Lighthouse CI + skrip INP slider | Melewati budget |
 
+> **Implementasi (minggu 7):**
+> - **Storybook 11** (`@storybook/nextjs-vite`, `apps/web/.storybook`): story di samping komponen, tema & bahasa dari toolbar. `@storybook/addon-vitest` menjalankan setiap story sebagai test di Chromium (render + `play` + axe, `a11y.test = "error"`): `task test:storybook`.
+> - **Visual:** `apps/web/visual` memotret story grafik (terang & gelap) dari build Storybook statis. Baseline dibuat & dibandingkan di container `mcr.microsoft.com/playwright` (workflow `visual.yml`), karena render font beda per OS; baseline ditulis ulang lewat input `update` workflow itu. Story grafik memakai data contoh deterministik (`components/charts/fixtures.ts`), bukan API.
+> - **Performa** (`apps/web/perf`, langkah di job e2e CI, ke build produksi): Lighthouse mobile (3 halaman × 3 run, median) dengan budget skor ≥ 0,85, LCP ≤ 2,5 s, TBT ≤ 300 ms, CLS ≤ 0,1, JS ≤ 350 KB; INP slider simulator ≤ 200 ms dengan CPU 4× lebih lambat (Event Timing API). Hasil terakhir di README.
+
 ---
 
 ## 14. Keamanan & privasi
@@ -1048,6 +1054,7 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 ## 15. Observability
 - Log JSON (`slog`) dengan `request_id` yang diteruskan dari Next.js ke Go.
 - Sentry untuk error frontend & backend.
+  - **Implementasi (minggu 7):** DSN dari integrasi Sentry di Vercel Marketplace (tanpa DSN semua mati). Server Next.js: `instrumentation.ts` (`onRequestError`). Browser: `instrumentation-client.ts` memuat SDK hanya saat error pertama (hemat ~60 KB JS per halaman). Go API: `sentry-go` di `cmd/api`, middleware `sentryhttp` untuk panic, dan error 5xx dari `writeErr` dengan tag `request_id` & pola route. Tanpa tracing/replay. `dataCollection` mematikan data user, cookie, header, query, body (isi chat), input/output AI, dan variabel stack (`lib/sentry.ts`).
 - Metrik AI di `ai_usage_daily` per client per hari: pesan, jawaban, token, biaya, jawaban yang ditandai pemeriksa angka (`flagged`), latensi (jumlah & maksimum); ringkasan lewat `aiquota.DayStats`. Pass rate eval di `docs/evals.md` (minggu 6). Dashboard admin sederhana menyusul.
 - Analytics tanpa cookie untuk sinyal validasi PoC.
 

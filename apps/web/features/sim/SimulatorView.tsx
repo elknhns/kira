@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import type { SimulationBaseline } from "@kira/api-client";
 import { FanChart } from "@/components/charts/FanChart";
 import { ProjectionChart, type ProjectionMarker, type ProjectionSeries } from "@/components/charts/ProjectionChart";
-import { Card, PageTitle } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { DataTable } from "@/components/ui/DataTable";
 import { Meter } from "@/components/ui/Meter";
 import { Slider } from "@/components/ui/Slider";
@@ -66,13 +66,6 @@ export function SimulatorView({ baseline, locale }: { baseline: SimulationBaseli
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <PageTitle>{t("title")}</PageTitle>
-          <p className="text-sm text-muted">{t("subtitle")}</p>
-        </div>
-        <ShareButton />
-      </header>
 
       <Card aria-labelledby="proj-title" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -83,7 +76,7 @@ export function SimulatorView({ baseline, locale }: { baseline: SimulationBaseli
           <ChartBlock baseResult={baseResult} scenarioResult={scenarioResult} view={view} locale={locale}
             focusIndex={focus} focusName={focusGoal?.name} />
         ) : (
-          <div aria-busy className="flex h-[300px] items-center justify-center rounded-input bg-bg text-sm text-muted">
+          <div aria-busy className="flex h-[360px] items-center justify-center rounded-input bg-bg text-sm text-muted">
             {projection.status === "error" ? t("engineError", { error: projection.error }) : t("loading")}
           </div>
         )}
@@ -91,6 +84,8 @@ export function SimulatorView({ baseline, locale }: { baseline: SimulationBaseli
         <p className="text-xs text-muted">{view === "real" ? t("realHint") : t("model")}</p>
       </Card>
 
+      {/* Placeholder kartu tujuan & grafik (h-[360px]) setinggi hasilnya di HP: hasil engine tidak menggeser layout (CLS). */}
+      {!main && focusGoal && <div aria-hidden className="h-[100px] rounded-hero bg-hero" />}
       {main && focusGoal && (
         <FocusCard name={focusGoal.name} target={focusGoal.target} index={focus} main={main} baseResult={scenarioResult ? baseResult : undefined} years={years} locale={locale} />
       )}
@@ -226,7 +221,7 @@ function ScenarioToggle({ pressed, onToggle, title, desc }: { pressed: boolean; 
   return (
     <button type="button" aria-pressed={pressed} onClick={onToggle}
       className={`flex min-h-11 items-start gap-3 rounded-input border-2 p-3 text-left transition-colors ${pressed ? "border-primary bg-ok-bg/40" : "border-line"}`}>
-      <span aria-hidden className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 text-xs font-black ${pressed ? "border-primary bg-primary text-white" : "border-baseline"}`}>
+      <span aria-hidden className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 text-xs font-black ${pressed ? "border-primary bg-primary text-on-primary" : "border-baseline"}`}>
         {pressed ? "✓" : ""}
       </span>
       <span className="flex flex-col gap-0.5">
@@ -259,7 +254,7 @@ function FocusCard({ name, target, index, main, baseResult, years, locale }: {
   const hit = main.goals[index];
   const delta = deltaText(t, hit?.month ?? null, baseResult ? (baseResult.goals[index]?.month ?? null) : undefined);
   return (
-    <section aria-live="polite" className="flex flex-col gap-1 rounded-hero bg-hero p-5 text-white">
+    <section aria-live="polite" className="flex min-h-[100px] flex-col gap-1 rounded-hero bg-hero p-5 text-white">
       <p className="text-sm text-white/80">
         {hit?.month ? t("focusReady", { goal: name, target: fmt.compact(target) }) : t("focusNever", { goal: name, target: fmt.compact(target), years })}
       </p>
@@ -344,7 +339,8 @@ function GoalsCard({ baseline, main, baseResult, years, locale }: {
   );
 }
 
-function ShareButton() {
+/** Dirender di shell statis halaman (simulate/page.tsx); hanya membaca URL saat diklik. */
+export function ShareButton() {
   const t = useTranslations("Simulate");
   const [copied, setCopied] = useState(false);
   const share = async () => {

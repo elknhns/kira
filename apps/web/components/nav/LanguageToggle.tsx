@@ -12,7 +12,7 @@ type Href = ComponentProps<typeof Link>["href"];
 export function LanguageToggle({ locale, href, dark = false }: { locale: Locale; href: Href; dark?: boolean }) {
   const t = useTranslations("Header");
   const frame = dark ? "border-white/30" : "border-line bg-surface";
-  const active = dark ? "bg-mint text-hero" : "bg-primary text-white";
+  const active = dark ? "bg-mint text-hero" : "bg-primary text-on-primary";
   const idle = dark ? "text-[#cfe9e4] hover:text-white" : "text-muted hover:text-text";
   return (
     <div role="group" aria-label={t("language")} className={`flex min-h-11 w-fit items-center gap-0.5 rounded-full border p-1 ${frame}`}>

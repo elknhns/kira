@@ -1,12 +1,19 @@
 @import "tailwindcss";
 
-/* Design token Kira (TD §11). Dark mode (minggu 7) cukup memetakan ulang variabel ini. */
-:root {
+/* Design token Kira (TD §11). Dark mode cukup memetakan ulang variabel ini.
+ * Tema dipilih lewat atribut data-theme di <html> (diset skrip kecil sebelum paint, lihat ThemeScript);
+ * default-nya mengikuti prefers-color-scheme. Elemen dengan data-theme="light" (mis. Landing) tetap terang. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
   --kira-bg: #f3f5f4;
   --kira-surface: #ffffff;
   --kira-text: #10201c;
   --kira-text-muted: #55635f;
   --kira-primary: #0f766e;
+  --kira-on-primary: #ffffff;
   --kira-hero: #0f3d38;
   --kira-mint: #5eead4;
   --kira-border: #e3e9e7;
@@ -20,6 +27,35 @@
   --kira-zone-warn: #fde68a;
   --kira-zone-danger: #fca5a5;
   --kira-chart-baseline: #9aa9a5;
+  --kira-inverse: #10201c;
+  --kira-on-inverse: #ffffff;
+}
+
+/* Kontras teks ≥ 4,5:1 di bg & surface (dicek axe di e2e). Primary lebih terang supaya garis grafik
+ * dan tautan terbaca; teks di atas primary jadi gelap (on-primary). */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --kira-bg: #0b1412;
+  --kira-surface: #13201d;
+  --kira-text: #e4eeeb;
+  --kira-text-muted: #9fb3ae;
+  --kira-primary: #2dd4bf;
+  --kira-on-primary: #042f2a;
+  --kira-hero: #0f3d38;
+  --kira-mint: #5eead4;
+  --kira-border: #25352f;
+  --kira-warn-bg: #3b2b0b;
+  --kira-warn-fg: #fcd34d;
+  --kira-danger: #f87171;
+  --kira-danger-bg: #3d1515;
+  --kira-ok-bg: #0c3b2d;
+  --kira-ok-fg: #6ee7b7;
+  --kira-zone-ok: #1d6b53;
+  --kira-zone-warn: #8a6a14;
+  --kira-zone-danger: #8f2d2d;
+  --kira-chart-baseline: #6f837e;
+  --kira-inverse: #e4eeeb;
+  --kira-on-inverse: #10201c;
 }
 
 @theme inline {
@@ -28,6 +64,9 @@
   --color-text: var(--kira-text);
   --color-muted: var(--kira-text-muted);
   --color-primary: var(--kira-primary);
+  --color-on-primary: var(--kira-on-primary);
+  --color-inverse: var(--kira-inverse);
+  --color-on-inverse: var(--kira-on-inverse);
   --color-hero: var(--kira-hero);
   --color-mint: var(--kira-mint);
   --color-line: var(--kira-border);
@@ -61,4 +100,9 @@ body {
 :focus-visible {
   outline: 2px solid var(--kira-primary);
   outline-offset: 2px;
+}
+
+/* Kartu persetujuan Kira dari render server: disembunyikan bila persetujuan sudah tersimpan. */
+[data-ai-consent="yes"] .ai-consent-pending {
+  display: none;
 }

@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/getsentry/sentry-go"
+	sentryhttp "github.com/getsentry/sentry-go/http"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
@@ -61,7 +63,8 @@ func Router(d Deps) http.Handler {
 	}
 	s := &server{d}
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.Recoverer, s.currentUser)
+	// sentryhttp mencatat panic lalu melempar ulang ke Recoverer (yang membalas 500).
+	r.Use(middleware.RequestID, middleware.Recoverer, sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle, s.currentUser)
 	r.Get("/healthz", s.healthz)
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/accounts", s.listAccounts)
@@ -222,6 +225,23 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusServiceUnavailable, "RATE_UNAVAILABLE", "Kurs belum tersedia", "")
 	default:
 		slog.ErrorContext(r.Context(), "request gagal", "err", err, "path", r.URL.Path, "request_id", middleware.GetReqID(r.Context()))
+		captureError(r, err)
 		writeProblem(w, http.StatusInternalServerError, "INTERNAL", "Terjadi kesalahan", "")
 	}
+}
+
+// captureError mengirim error 5xx ke Sentry (no-op tanpa SENTRY_DSN), dengan request ID untuk
+// dicocokkan ke log. Error 4xx adalah perilaku normal dan tidak dikirim.
+func captureError(r *http.Request, err error) {
+	hub := sentry.GetHubFromContext(r.Context())
+	if hub == nil {
+		hub = sentry.CurrentHub()
+	}
+	hub.WithScope(func(scope *sentry.Scope) {
+		scope.SetTag("request_id", middleware.GetReqID(r.Context()))
+		if rc := chi.RouteContext(r.Context()); rc != nil {
+			scope.SetTag("route", rc.RoutePattern()) // pola (/v1/accounts/{id}), bukan path berisi ID
+		}
+		hub.CaptureException(err)
+	})
 }

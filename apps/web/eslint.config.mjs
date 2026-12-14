@@ -14,6 +14,11 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Disalin dari toolchain Go (task engine:build), bukan kode kita.
     "lib/engine/wasm_exec.js",
+    // Output build Storybook, Lighthouse, dan Playwright.
+    "storybook-static/**",
+    "perf/lighthouse/**",
+    "visual/results/**",
+    "visual/report/**",
   ]),
 ]);
 

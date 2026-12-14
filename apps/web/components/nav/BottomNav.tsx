@@ -19,7 +19,7 @@ export function BottomNav() {
               <li key={key} className="flex justify-center">
                 <Link href={href} aria-current={active ? "page" : undefined}
                   className="-mt-5 flex flex-col items-center gap-1 text-xs font-bold text-primary">
-                  <span className="flex size-[60px] items-center justify-center rounded-full bg-primary text-white shadow-lg shadow-primary/30 ring-4 ring-surface">
+                  <span className="flex size-[60px] items-center justify-center rounded-full bg-primary text-on-primary shadow-lg shadow-primary/30 ring-4 ring-surface">
                     <Icon width={26} height={26} />
                   </span>
                   {t(key)}

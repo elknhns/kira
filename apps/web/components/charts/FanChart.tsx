@@ -91,18 +91,18 @@ function Plot({ width, months, bands, expected, labels, locale }: {
           onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setActive(null)} />
       </svg>
       {active !== null && (
-        <div className="pointer-events-none absolute top-0 rounded-input bg-text px-2.5 py-1.5 text-xs text-white shadow"
+        <div className="pointer-events-none absolute top-0 rounded-input bg-inverse px-2.5 py-1.5 text-xs text-on-inverse shadow"
           style={{ left: Math.min(Math.max(x(active) - 95, 0), width - 190), width: 190 }}>
-          <div className="text-white/70">{formatMonthLong(months[active], locale)}</div>
+          <div className="text-on-inverse/70">{formatMonthLong(months[active], locale)}</div>
           {([["p90", bands[active].p90], ["p50", bands[active].p50], ["p10", bands[active].p10]] as const).map(([k, v]) => (
             <div key={k} className="flex justify-between gap-2">
-              <span className="text-white/70">{labels[k]}</span>
+              <span className="text-on-inverse/70">{labels[k]}</span>
               <span className="tabular font-bold">{money(v, locale)}</span>
             </div>
           ))}
           {expected && (
             <div className="flex justify-between gap-2">
-              <span className="text-white/70">{labels.expected}</span>
+              <span className="text-on-inverse/70">{labels.expected}</span>
               <span className="tabular font-bold">{money(expected[active], locale)}</span>
             </div>
           )}

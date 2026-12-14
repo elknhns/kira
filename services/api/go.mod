@@ -12,6 +12,11 @@ require (
 )
 
 require (
+	github.com/getsentry/sentry-go v0.50.1 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+)
+
+require (
 	github.com/getkin/kin-openapi v0.153.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect

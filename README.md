@@ -186,9 +186,15 @@ Measured, not estimated.
 |---|---|
 | Simulator slider latency, production build (desktop Chrome, M-series Mac) | p50 **3.7 ms**, p95 **8.8 ms**, max 14.4 ms from input to new projection |
 | One 10-year projection with a mortgage and a market dip (`go test -bench`) | **~1.3 µs** |
-| `engine.wasm` size | 468 KB brotli at max compression; ~605 KB as served by Vercel's CDN |
+| `engine.wasm` size | 486 KB brotli at max compression |
+| Monte Carlo, 1,000 paths × 10 years | **~7 ms** native, **~15 ms** in WASM |
+| Lighthouse (mobile, simulated slow 4G + 4× CPU), home / simulator / assistant | Performance **100**, LCP **0.9 s**, TBT **< 25 ms**, CLS **0** |
+| JavaScript per page (transferred) | **~314 KB**, budget 350 KB |
+| Simulator slider INP at 4× CPU slowdown (Event Timing API) | **32–48 ms**, budget 200 ms |
 
-Not yet measured: a mid-range Android phone (week 8), Lighthouse and INP budgets in CI (week 7).
+The last three are **budgets enforced in CI** on every push ([`perf/`](apps/web/perf)): a regression fails the build. They already caught two things: the AI consent card rendered only after hydration (LCP 3.5 s on the assistant page, now server-rendered) and Sentry's browser SDK adding 61 KB to every page (now loaded only when an error happens).
+
+Not yet measured: a mid-range Android phone (week 8).
 
 ---
 
@@ -200,7 +206,10 @@ Not yet measured: a mid-range Android phone (week 8), Lighthouse and INP budgets
 - **Reproducible build**: CI rebuilds the WASM and fails on any diff with the committed binary.
 - **Import boundaries**: CI checks that the engine never imports I/O (`net`, `os`, `database/sql`) or the decimal library, so it stays a pure function in both builds.
 - **End-to-end smoke tests**: Playwright opens every page in both languages on a phone and a desktop viewport against a freshly seeded database, runs an axe scan (no serious or critical WCAG 2.1 AA violations allowed), and exercises the budget dry-run and the WASM simulator.
-- **Accessibility**: every chart has a matching data table for screen readers, and controls are labelled in both languages.
+- **Accessibility**: every chart has a matching data table for screen readers, and controls are labelled in both languages. Dark mode re-maps the same design tokens and is axe-tested on every page.
+- **Storybook**: charts, UI primitives and Kira's tool cards, in light and dark. Every story is also a test (Vitest browser mode): it renders, runs its interaction (`play`) and fails on any axe violation.
+- **Visual regression**: Playwright screenshots of every chart story in light and dark, compared against baselines in a pinned Linux container (`.github/workflows/visual.yml`).
+- **Error monitoring**: Sentry on the Next.js server, the browser (lazy-loaded) and the Go API (panics and 5xx), with user data, headers, cookies, bodies and AI inputs/outputs switched off.
 - `task check` runs everything CI runs: gofmt, vet (native and `js/wasm`), Go tests with `-race`, parity, ESLint, type-checking and Vitest.
 
 ---
@@ -237,6 +246,8 @@ task dev:web
 | `task jobs:run -- fx news` | Fetch the real ECB rate and RSS headlines into your database |
 | `task test:e2e` | Playwright + axe smoke tests against a running app |
 | `task check` | Everything CI checks |
+| `task storybook` | Storybook on :6006 (`task test:storybook` runs every story as a test) |
+| `task test:perf` | INP budget for the simulator slider against a running app |
 | `task eval` | Run the Ask Kira eval set against a running API (needs `AI_GATEWAY_API_KEY`); writes [`docs/evals.md`](docs/evals.md) |
 
 ---
@@ -271,7 +282,7 @@ The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 
 - [x] **Week 4, Plan + home (MVP):** envelope budgets, payday rules with dry run, ECB rate + BI-Rate ticker and RSS news, axe + Playwright smoke tests
 - [x] **Week 5, Ask Kira v1:** streaming bilingual chat, read-only tools plus `run_projection`, chart cards in chat, guardrails and usage limits
 - [x] **Week 6, Ask Kira v2 + Monte Carlo:** financial health check, wedding and supporting-parents scenarios, eval set (15 questions, ≥ 90% pass) in CI, fan chart with "chance of reaching your goal"
-- [ ] **Week 7, Craft:** Storybook, visual regression for charts, performance budgets in CI, dark mode, error monitoring
+- [ ] **Week 7, Craft:** ✅ Storybook with interaction + a11y tests, ✅ visual regression for charts, ✅ Lighthouse + INP budgets in CI, ✅ dark mode, ✅ error monitoring (Sentry); left: deploy Storybook, connect Sentry
 - [ ] **Week 8, Story:** case study, demo video, real-device testing, privacy-respecting analytics
 
 ---

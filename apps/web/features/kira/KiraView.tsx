@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { CONSENT_KEY } from "./consent";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useTranslations } from "next-intl";
@@ -12,7 +13,6 @@ import { CHAT_ERRORS, MAX_INPUT_CHARS, type ChatError, type KiraUIMessage } from
 // Halaman asisten Kira (TD §10.5): persetujuan → prompt awal / ketik → jawaban + kartu.
 // Percakapan hanya ada di memori tab ini; tidak disimpan di server.
 
-const CONSENT_KEY = "kira.ai.consent.v1";
 const STARTERS = ["starterHouse", "starterWedding", "starterChance", "starterHealth", "starterRatio"] as const;
 
 function subscribe(cb: () => void) {
@@ -39,15 +39,17 @@ export function KiraView({ locale }: { locale: AppLocale }) {
         <PageTitle>{t("title")}</PageTitle>
         <p className="text-sm text-muted">{t("subtitle")}</p>
       </header>
-      {consent === null ? null : consent ? <Chat locale={locale} /> : <Consent onAccept={accept} />}
+      {/* Render server: kartu persetujuan langsung tampil (LCP cepat untuk pengunjung baru); yang sudah
+          setuju disembunyikan CSS lewat data-ai-consent sampai hydrate menampilkan chat. */}
+      {consent ? <Chat locale={locale} /> : <Consent onAccept={accept} pending={consent === null} />}
     </div>
   );
 }
 
-function Consent({ onAccept }: { onAccept: () => void }) {
+function Consent({ onAccept, pending }: { onAccept: () => void; pending: boolean }) {
   const t = useTranslations("Kira");
   return (
-    <Card aria-labelledby="consent-title" className="flex flex-col gap-4">
+    <Card aria-labelledby="consent-title" className={`flex flex-col gap-4 ${pending ? "ai-consent-pending" : ""}`}>
       <h2 id="consent-title" className="font-extrabold">{t("consentTitle")}</h2>
       <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed">
         <li>{t("consentData")}</li>
@@ -55,7 +57,7 @@ function Consent({ onAccept }: { onAccept: () => void }) {
         <li>{t("consentStorage")}</li>
         <li>{t("consentAdvice")}</li>
       </ul>
-      <button type="button" onClick={onAccept} className="flex min-h-11 w-fit items-center rounded-full bg-primary px-5 text-sm font-bold text-white">
+      <button type="button" onClick={onAccept} className="flex min-h-11 w-fit items-center rounded-full bg-primary px-5 text-sm font-bold text-on-primary">
         {t("consentAccept")}
       </button>
     </Card>
@@ -130,7 +132,7 @@ function Chat({ locale }: { locale: AppLocale }) {
           {busy ? (
             <button type="button" onClick={() => void stop()} className="min-h-11 rounded-full border border-line px-4 text-sm font-bold">{t("stop")}</button>
           ) : (
-            <button type="submit" disabled={!input.trim()} className="min-h-11 rounded-full bg-primary px-4 text-sm font-bold text-white disabled:opacity-40">{t("send")}</button>
+            <button type="submit" disabled={!input.trim()} className="min-h-11 rounded-full bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-40">{t("send")}</button>
           )}
         </div>
         <div className="flex items-center justify-between gap-3 px-1 text-xs text-muted">
@@ -146,7 +148,7 @@ function Chat({ locale }: { locale: AppLocale }) {
 
 function UserBubble({ message }: { message: KiraUIMessage }) {
   const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
-  return <p className="max-w-[85%] self-end whitespace-pre-line rounded-card rounded-br-sm bg-primary px-4 py-2.5 text-sm text-white">{text}</p>;
+  return <p className="max-w-[85%] self-end whitespace-pre-line rounded-card rounded-br-sm bg-primary px-4 py-2.5 text-sm text-on-primary">{text}</p>;
 }
 
 function Answer({ message, locale }: { message: KiraUIMessage; locale: AppLocale }) {

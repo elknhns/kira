@@ -1,0 +1,62 @@
+name: Visual
+
+# Storybook: interaction test + a11y tiap story, lalu visual regression grafik (terang & gelap).
+# Screenshot dibandingkan dengan apps/web/visual/__screenshots__ (dibuat di container yang sama).
+# Grafik sengaja diubah? Jalankan workflow ini manual dengan "update" = true: baseline ditulis ulang
+# dan di-commit ke branch yang dipilih. Kalau baseline belum ada sama sekali, dibuat otomatis.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      update:
+        description: Tulis ulang baseline screenshot dan commit
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  storybook:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Story test (render, play function, a11y)
+        run: pnpm --filter web test:storybook
+      - run: pnpm --filter web build-storybook
+      - name: Mode baseline
+        id: mode
+        run: |
+          if [ "${{ inputs.update }}" = "true" ] || [ ! -d apps/web/visual/__screenshots__ ]; then
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Visual regression
+        working-directory: apps/web
+        run: pnpm exec playwright test --config visual/playwright.config.ts ${{ steps.mode.outputs.update == 'true' && '--update-snapshots' || '' }}
+      - name: Commit baseline
+        if: steps.mode.outputs.update == 'true' && github.event_name != 'pull_request'
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web/visual/__screenshots__
+          git diff --cached --quiet && exit 0
+          git commit -m "test(visual): update chart baselines [skip ci]"
+          git push
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-report
+          path: |
+            apps/web/visual/report
+            apps/web/visual/results
+          retention-days: 7
