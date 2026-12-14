@@ -1043,7 +1043,7 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 ## 15. Observability
 - Log JSON (`slog`) dengan `request_id` yang diteruskan dari Next.js ke Go.
 - Sentry untuk error frontend & backend.
-- Metrik AI (token, biaya, latensi, pass rate eval) di `ai_usage_daily` + dashboard admin sederhana.
+- Metrik AI di `ai_usage_daily` per client per hari: pesan, jawaban, token, biaya, jawaban yang ditandai pemeriksa angka (`flagged`), latensi (jumlah & maksimum); ringkasan lewat `aiquota.DayStats`. Pass rate eval di `docs/evals.md` (minggu 6). Dashboard admin sederhana menyusul.
 - Analytics tanpa cookie untuk sinyal validasi PoC.
 
 ## 16. ADR yang akan ditulis

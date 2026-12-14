@@ -29,6 +29,7 @@ const fail = (code: ChatError, status: number) => new Response(code, { status, h
 const textOf = (m: KiraUIMessage) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
 
 export async function POST(req: Request) {
+  const startedAt = performance.now();
   const body = (await req.json().catch(() => null)) as { messages?: unknown; locale?: unknown; consent?: unknown } | null;
   if (body?.consent !== true) return fail("AI_CONSENT_REQUIRED", 403);
   const locale: CheckLocale = body.locale === "en" ? "en" : "id";
@@ -88,7 +89,7 @@ export async function POST(req: Request) {
       const tokensIn = usage.inputTokens ?? 0;
       const tokensOut = usage.outputTokens ?? 0;
       const costUsd = Number.isFinite(gatewayCost) ? gatewayCost : tokensIn * PRICE.in + tokensOut * PRICE.out;
-      await recordUsage(client, { tokensIn, tokensOut, costUsd }).catch((e) => console.error("kira: gagal mencatat pemakaian", e));
+      await recordUsage(client, { tokensIn, tokensOut, costUsd, flagged: unverified.length > 0, latencyMs: performance.now() - startedAt }).catch((e) => console.error("kira: gagal mencatat pemakaian", e));
     },
     onError: (e) => {
       console.error("kira: chat gagal", e);

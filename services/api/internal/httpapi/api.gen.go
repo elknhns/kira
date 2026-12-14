@@ -255,9 +255,15 @@ type AiUsage struct {
 	Client string `json:"client"`
 
 	// CostUsd Biaya dalam USD sebagai string desimal (maks. 6 angka di belakang koma).
-	CostUsd   string `json:"cost_usd"`
-	TokensIn  int    `json:"tokens_in"`
-	TokensOut int    `json:"tokens_out"`
+	CostUsd string `json:"cost_usd"`
+
+	// Flagged Jawaban memuat angka yang tidak cocok dengan data tool (pemeriksa angka).
+	Flagged bool `json:"flagged"`
+
+	// LatencyMs Waktu dari request masuk sampai jawaban selesai.
+	LatencyMs int `json:"latency_ms"`
+	TokensIn  int `json:"tokens_in"`
+	TokensOut int `json:"tokens_out"`
 }
 
 // Cashflow defines model for Cashflow.

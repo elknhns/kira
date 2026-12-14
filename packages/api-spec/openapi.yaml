@@ -806,9 +806,17 @@ components:
         remaining_today: { type: integer, description: Sisa pesan client ini hari ini }
     AiUsage:
       type: object
-      required: [client, tokens_in, tokens_out, cost_usd]
+      required: [client, tokens_in, tokens_out, cost_usd, flagged, latency_ms]
       properties:
         client: { type: string, maxLength: 64 }
+        flagged:
+          type: boolean
+          description: Jawaban memuat angka yang tidak cocok dengan data tool (pemeriksa angka).
+        latency_ms:
+          type: integer
+          minimum: 0
+          maximum: 600000
+          description: Waktu dari request masuk sampai jawaban selesai.
         tokens_in: { type: integer, minimum: 0 }
         tokens_out: { type: integer, minimum: 0 }
         cost_usd:

@@ -69,7 +69,7 @@ func (s *server) recordAiUsage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, fmt.Errorf("%w: cost_usd bukan desimal", errBadParam))
 		return
 	}
-	u := aiquota.Usage{TokensIn: in.TokensIn, TokensOut: in.TokensOut, CostUSD: cost}
+	u := aiquota.Usage{TokensIn: in.TokensIn, TokensOut: in.TokensOut, CostUSD: cost, Flagged: in.Flagged, LatencyMS: in.LatencyMs}
 	if err := s.Quota.Record(r.Context(), userFrom(r), in.Client, s.today(), u); err != nil {
 		writeError(w, r, err)
 		return

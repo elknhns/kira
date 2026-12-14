@@ -778,6 +778,10 @@ export interface components {
         };
         AiUsage: {
             client: string;
+            /** @description Jawaban memuat angka yang tidak cocok dengan data tool (pemeriksa angka). */
+            flagged: boolean;
+            /** @description Waktu dari request masuk sampai jawaban selesai. */
+            latency_ms: number;
             tokens_in: number;
             tokens_out: number;
             /** @description Biaya dalam USD sebagai string desimal (maks. 6 angka di belakang koma). */

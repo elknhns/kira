@@ -148,13 +148,17 @@ func (ns NullLedgerEnvelopeKind) Value() (driver.Value, error) {
 }
 
 type AiquotaAiUsageDaily struct {
-	UserID    uuid.UUID
-	Day       time.Time
-	Messages  int32
-	TokensIn  int32
-	TokensOut int32
-	CostUsd   decimal.Decimal
-	Client    string
+	UserID       uuid.UUID
+	Day          time.Time
+	Messages     int32
+	TokensIn     int32
+	TokensOut    int32
+	CostUsd      decimal.Decimal
+	Client       string
+	Answers      int32
+	Flagged      int32
+	LatencyMsSum int64
+	LatencyMsMax int32
 }
 
 type ApiIdempotencyKey struct {

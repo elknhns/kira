@@ -25,9 +25,20 @@ export async function takeQuota(client: string): Promise<{ remaining: number } |
   }
 }
 
-export async function recordUsage(client: string, usage: { tokensIn: number; tokensOut: number; costUsd: number }): Promise<void> {
+/** Catat satu jawaban selesai: token, biaya, flag pemeriksa angka, dan latensi (TD §15). */
+export async function recordUsage(
+  client: string,
+  usage: { tokensIn: number; tokensOut: number; costUsd: number; flagged: boolean; latencyMs: number },
+): Promise<void> {
   const { response } = await api().POST("/v1/ai/usage", {
-    body: { client, tokens_in: usage.tokensIn, tokens_out: usage.tokensOut, cost_usd: usage.costUsd.toFixed(6) },
+    body: {
+      client,
+      tokens_in: usage.tokensIn,
+      tokens_out: usage.tokensOut,
+      cost_usd: usage.costUsd.toFixed(6),
+      flagged: usage.flagged,
+      latency_ms: Math.min(Math.round(usage.latencyMs), 600_000),
+    },
   });
   if (!response.ok) throw new ApiError("USAGE_NOT_RECORDED", response.status);
 }
