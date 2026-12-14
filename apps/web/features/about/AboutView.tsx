@@ -26,12 +26,12 @@ const INNER = "mx-auto flex w-full max-w-6xl flex-col gap-12";
 const H2 = "max-w-4xl text-3xl font-extrabold leading-tight tracking-tight md:text-5xl";
 
 /** Ganti kata "Kira" di copy dengan wordmark (alt "Kira", jadi pembaca layar tetap membaca katanya). */
-function withLogo(text: string, dark = false, size = "1.1em"): ReactNode {
+function withLogo(text: string, dark = false, size = "1.05em"): ReactNode {
   const parts = text.split(/\bKira\b/);
   if (parts.length === 1) return text;
   return parts.flatMap((part, i) => i === 0 ? [part] : [
     <Image key={i} src={dark ? "/kira-wordmark-white.svg" : "/kira-wordmark.svg"} alt="Kira" width={39} height={20}
-      className="inline-block w-auto align-[-0.18em]" style={{ height: size }} />,
+      className="inline-block w-auto align-baseline" style={{ height: size }} />,
     part,
   ]);
 }
