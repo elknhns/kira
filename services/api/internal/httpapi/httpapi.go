@@ -30,6 +30,7 @@ import (
 	"kira/services/api/internal/aiquota"
 	"kira/services/api/internal/budget"
 	"kira/services/api/internal/credit"
+	"kira/services/api/internal/feedback"
 	"kira/services/api/internal/goals"
 	"kira/services/api/internal/ledger"
 	"kira/services/api/internal/market"
@@ -47,6 +48,7 @@ type Deps struct {
 	Budget     *budget.Budget
 	Market     *market.Market
 	Quota      *aiquota.Quota
+	Feedback   *feedback.Feedback
 	DemoUserID uuid.UUID
 	JobsSecret string // kosong = endpoint /internal/jobs mati
 	Now        func() time.Time
@@ -77,6 +79,7 @@ func Router(d Deps) http.Handler {
 		r.Post("/simulation/monte-carlo", s.runMonteCarlo)
 		r.Post("/ai/quota", s.takeAiQuota)
 		r.Post("/ai/usage", s.recordAiUsage)
+		r.Post("/feedback", s.submitFeedback)
 		r.Get("/reports/net-worth", s.netWorth)
 		r.Get("/reports/health", s.financialHealth)
 		r.Get("/reports/cashflow", s.cashflow)
@@ -215,8 +218,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, budget.ErrTriggerNotFound):
 		writeProblem(w, http.StatusNotFound, "TRIGGER_NOT_FOUND", "Jurnal gaji tidak ditemukan", "")
 	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, goals.ErrGoalInvalid), errors.Is(err, budget.ErrInvalidRule), errors.Is(err, errBadParam),
-		errors.Is(err, engine.ErrInvalidInput), errors.Is(err, aiquota.ErrInvalidUsage):
+		errors.Is(err, engine.ErrInvalidInput), errors.Is(err, aiquota.ErrInvalidUsage), errors.Is(err, feedback.ErrInvalid):
 		writeProblem(w, http.StatusBadRequest, "INVALID_REQUEST", "Permintaan tidak valid", err.Error())
+	case errors.Is(err, feedback.ErrDailyLimit):
+		writeProblem(w, http.StatusTooManyRequests, "FEEDBACK_DAILY_LIMIT", "Batas feedback hari ini tercapai", "")
 	case errors.Is(err, aiquota.ErrDailyLimit):
 		writeProblem(w, http.StatusTooManyRequests, "AI_DAILY_LIMIT", "Batas pesan AI hari ini tercapai", "")
 	case errors.Is(err, aiquota.ErrBudgetExhausted):

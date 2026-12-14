@@ -126,6 +126,24 @@ func (e EnvelopeKind) Valid() bool {
 	}
 }
 
+// Defines values for FeedbackInLocale.
+const (
+	En FeedbackInLocale = "en"
+	Id FeedbackInLocale = "id"
+)
+
+// Valid indicates whether the value is a known member of the FeedbackInLocale enum.
+func (e FeedbackInLocale) Valid() bool {
+	switch e {
+	case En:
+		return true
+	case Id:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthCheckId.
 const (
 	CreditUtilization HealthCheckId = "credit_utilization"
@@ -525,6 +543,23 @@ type EnvelopeMonthView struct {
 	// Example: 18345678.0000
 	Unassigned Money `json:"unassigned"`
 }
+
+// FeedbackIn defines model for FeedbackIn.
+type FeedbackIn struct {
+	// Client Hash IP pengunjung (bukan IP mentah)
+	Client  string           `json:"client"`
+	Locale  FeedbackInLocale `json:"locale"`
+	Message string           `json:"message"`
+
+	// Page Path tanpa query
+	Page string `json:"page"`
+
+	// Sentiment -1 tidak membantu, 0 tanpa penilaian, 1 membantu
+	Sentiment int `json:"sentiment"`
+}
+
+// FeedbackInLocale defines model for FeedbackIn.Locale.
+type FeedbackInLocale string
 
 // FinancialHealth defines model for FinancialHealth.
 type FinancialHealth struct {
@@ -1021,6 +1056,9 @@ type TakeAiQuotaJSONRequestBody = AiClient
 
 // RecordAiUsageJSONRequestBody defines body for RecordAiUsage for application/json ContentType.
 type RecordAiUsageJSONRequestBody = AiUsage
+
+// SubmitFeedbackJSONRequestBody defines body for SubmitFeedback for application/json ContentType.
+type SubmitFeedbackJSONRequestBody = FeedbackIn
 
 // PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
 type PreviewRuleJSONRequestBody = RulePreviewRequest

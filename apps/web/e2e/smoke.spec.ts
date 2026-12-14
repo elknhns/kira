@@ -165,3 +165,22 @@ test("assistant asks for consent, then renders a projection card from a tool res
   await expect(page).toHaveURL(/\/id\/simulate\?scenario=kpr$/);
   await expect(page.getByRole("button", { name: /KPR/, pressed: true })).toBeVisible();
 });
+
+// Feedback (minggu 8): dialog bisa dipakai dengan keyboard, lolos axe, dan tersimpan di API.
+// Batas 5 per pengunjung per hari: run lokal berulang boleh berakhir dengan pesan batas.
+test("feedback dialog sends a rating and message", async ({ page }) => {
+  await page.goto("/id/simulate?income=12000000");
+  await page.getByRole("button", { name: "Kirim masukan" }).filter({ visible: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Masukan untuk Kira" });
+  await expect(dialog).toBeVisible();
+  const send = dialog.getByRole("button", { name: "Kirim", exact: true });
+  await expect(send).toBeDisabled();
+  await dialog.getByRole("button", { name: "Ya" }).click();
+  await expect(dialog.getByRole("button", { name: "Ya" })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("textbox", { name: /lebih baik/ }).fill("Tes e2e");
+  await expectNoSeriousA11yIssues(page);
+  await send.click();
+  await expect(page.getByText(/Masukanmu sudah tersimpan|Batas masukan hari ini/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

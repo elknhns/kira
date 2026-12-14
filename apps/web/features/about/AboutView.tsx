@@ -11,6 +11,7 @@ import type { Locale } from "@/i18n/routing";
 
 const WHATSAPP = "6289636693644";
 const GITHUB = "https://github.com/elknhns/kira";
+const CASE_STUDY = `${GITHUB}/blob/main/docs/CASE_STUDY.md`;
 
 const SOURCES = [
   "https://www.bps.go.id/id/news/2026/08/22/936",
@@ -351,7 +352,7 @@ export async function AboutView() {
             </ol>
             <div className="flex flex-wrap justify-between gap-4 pt-4">
               <p>{withLogo(t("disclaimer"), true, "1.2em")}</p>
-              <p>© 2026 Elkana Hans Widersen · <a href={GITHUB} className="text-mint underline">{t("sourceCode")}</a></p>
+              <p>© 2026 Elkana Hans Widersen · <a href={GITHUB} className="text-mint underline">{t("sourceCode")}</a> · <a href={CASE_STUDY} className="text-mint underline">{t("caseStudy")}</a></p>
             </div>
           </div>
         </div>

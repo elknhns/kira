@@ -8,6 +8,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
   - `budget`: budget bulanan, aturan gajian (dry-run `Preview` = `Run` lewat `MakePlan`). Tidak menulis uang sendiri; memanggil `ledger`.
   - `market`: kurs ECB, BI-Rate, berita RSS. `credit`: limit & cicilan. `reports`: ringkasan baca-saja.
   - `aiquota`: kuota pesan & budget asisten AI (per klien hash-IP, per hari, per bulan).
+  - `feedback`: masukan pengunjung (tanpa data pribadi, batas harian per hash-IP). `task feedback` untuk membacanya.
   - `httpapi`: handler tipis + pemetaan error. `platform`: config, DB, transaksi.
   - `db/migrations` (goose), `db/queries/<modul>` (sqlc → `internal/<modul>/store`).
 - `packages/engine/`: engine simulasi Go murni (kartu di `doc.go`); `cmd/wasm` → `apps/web/public/engine/engine.wasm` (di-commit). Di web: `apps/web/lib/engine` (worker + `useProjection`).

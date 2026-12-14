@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { SparkleIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { FeedbackButton } from "@/features/feedback/FeedbackButton";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { isActive, NAV_ITEMS } from "./items";
 
@@ -41,6 +42,7 @@ export function Sidebar() {
         </ul>
       </nav>
       <div className="mt-auto flex flex-col gap-3 px-2">
+        <FeedbackButton className="px-1" />
         <Link href="/about" className="flex min-h-11 items-center rounded-sm px-1 text-sm font-semibold text-primary hover:underline">
           {th("about")}
         </Link>

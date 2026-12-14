@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { BottomNav } from "./BottomNav";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { FeedbackButton } from "@/features/feedback/FeedbackButton";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { Sidebar } from "./Sidebar";
 
@@ -33,7 +34,13 @@ export async function AppShell({ children }: { children: ReactNode }) {
             <ThemeToggle />
           </div>
         </header>
-        <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pb-32 pt-4 sm:px-6 md:pb-12 md:pt-8">{children}</main>
+        <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pb-32 pt-4 sm:px-6 md:pb-12 md:pt-8">
+          {children}
+          {/* Di HP sidebar tidak ada: tombol feedback di akhir halaman. */}
+          <footer className="flex justify-center border-t border-line pt-2 md:hidden">
+            <FeedbackButton />
+          </footer>
+        </main>
       </div>
       <Suspense fallback={null}>
         <BottomNav />

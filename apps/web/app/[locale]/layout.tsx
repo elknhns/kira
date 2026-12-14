@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import { THEME_SCRIPT } from "@/components/theme/theme";
+import { PageViews } from "@/components/analytics/PageViews";
 import "../globals.css";
 
 // Di-host sendiri (OFL, lihat app/fonts/PlusJakartaSans-OFL.txt): tidak bergantung pada Google Fonts saat build.
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
       </head>
       <body className="min-h-full font-sans">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <PageViews />
       </body>
     </html>
   );

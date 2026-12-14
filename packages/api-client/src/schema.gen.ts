@@ -365,6 +365,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simpan satu feedback pengunjung (tanpa data pribadi)
+         * @description Dipanggil server web, bukan browser. Ditolak dengan 429 FEEDBACK_DAILY_LIMIT kalau client atau total hari ini sudah mencapai batas.
+         */
+        post: operations["submitFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -892,6 +912,17 @@ export interface components {
             /** @description Biaya dalam USD sebagai string desimal (maks. 6 angka di belakang koma). */
             cost_usd: string;
         };
+        FeedbackIn: {
+            /** @description Hash IP pengunjung (bukan IP mentah) */
+            client: string;
+            /** @description Path tanpa query */
+            page: string;
+            /** @enum {string} */
+            locale: "id" | "en";
+            /** @description -1 tidak membantu, 0 tanpa penilaian, 1 membantu */
+            sentiment: number;
+            message: string;
+        };
         Problem: {
             /** @example about:blank */
             type: string;
@@ -1376,6 +1407,29 @@ export interface operations {
         };
         responses: {
             /** @description Tercatat */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    submitFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description Tersimpan */
             204: {
                 headers: {
                     [name: string]: unknown;

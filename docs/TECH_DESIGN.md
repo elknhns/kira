@@ -1047,6 +1047,7 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 - **Akun demo:** read-only, di-reset tiap malam dari seed.
 - **Rahasia** (API key gateway, secret job, DB URL) disimpan di env Vercel dan tidak pernah dikirim ke client.
 - **AI:** butuh persetujuan; hanya ringkasan data yang dikirim; isi percakapan tidak disimpan di MVP.
+- **Analytics & feedback:** tanpa cookie, tanpa email/nama/IP mentah; query string tidak pernah dikirim ke analytics maupun disimpan bersama feedback (§15).
 - **UU PDP:** halaman privasi menjelaskan data apa yang disimpan, ada tombol ekspor JSON dan hapus akun (hard delete per user, termasuk ledger milik user itu: satu-satunya pengecualian aturan append-only, dijalankan oleh role khusus).
 - **Header keamanan:** CSP (izinkan `wasm-unsafe-eval` untuk WASM), HSTS, frame-ancestors none.
 - **Rate limit** di Go API (per user + per IP) untuk endpoint tulis dan simulasi native.
@@ -1057,6 +1058,8 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
   - **Implementasi (minggu 7):** DSN dari integrasi Sentry di Vercel Marketplace (tanpa DSN semua mati). Server Next.js: `instrumentation.ts` (`onRequestError`). Browser: `instrumentation-client.ts` memuat SDK hanya saat error pertama (hemat ~60 KB JS per halaman). Go API: `sentry-go` di `cmd/api`, middleware `sentryhttp` untuk panic, dan error 5xx dari `writeErr` dengan tag `request_id` & pola route. Tanpa tracing/replay. `dataCollection` mematikan data user, cookie, header, query, body (isi chat), input/output AI, dan variabel stack (`lib/sentry.ts`).
 - Metrik AI di `ai_usage_daily` per client per hari: pesan, jawaban, token, biaya, jawaban yang ditandai pemeriksa angka (`flagged`), latensi (jumlah & maksimum); ringkasan lewat `aiquota.DayStats`. Pass rate eval di `docs/evals.md` (minggu 6). Dashboard admin sederhana menyusul.
 - Analytics tanpa cookie untuk sinyal validasi PoC.
+  - **Implementasi (minggu 8):** Vercel Web Analytics (`components/analytics/PageViews.tsx`): tanpa cookie, tanpa identitas lintas hari, hanya page view. Query string & hash dibuang di `beforeSend` (`lib/analytics.ts`) karena URL simulator berisi angka pengunjung. Aktif setelah Web Analytics dinyalakan di dashboard project.
+- **Feedback (minggu 8):** tombol "Kirim masukan" (sidebar di desktop, akhir halaman di HP) membuka `<dialog>`: penilaian membantu/tidak + pesan ≤ 1000 karakter. Server action → `POST /v1/feedback` → modul `feedback` (schema sendiri). Yang disimpan: path tanpa query, bahasa, penilaian, pesan, dan hash IP bergaram (hanya untuk batas 5/pengunjung/hari, 300 total/hari). Dibaca pemilik lewat `task feedback`.
 
 ## 16. ADR yang akan ditulis
 1. Ledger double-entry append-only + invarian di database. **Ditulis:** `docs/adr/0001-ledger-double-entry.md`.

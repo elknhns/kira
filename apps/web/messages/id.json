@@ -17,6 +17,26 @@
     "light": "Terang",
     "dark": "Gelap"
   },
+  "Feedback": {
+    "open": "Kirim masukan",
+    "title": "Masukan untuk Kira",
+    "helpful": "Apakah Kira membantu?",
+    "yes": "Ya",
+    "no": "Tidak",
+    "messageLabel": "Apa yang bisa lebih baik? (opsional)",
+    "privacy": "Jangan tulis data pribadi. Yang disimpan hanya halaman, bahasa, penilaian, dan pesan ini: tanpa email, nama, atau IP.",
+    "send": "Kirim",
+    "sending": "Mengirim…",
+    "cancel": "Batal",
+    "close": "Tutup",
+    "thanksTitle": "Terima kasih!",
+    "thanks": "Masukanmu sudah tersimpan dan akan dibaca langsung oleh pembuat Kira.",
+    "error": {
+      "limit": "Batas masukan hari ini sudah tercapai. Coba lagi besok, ya.",
+      "invalid": "Masukan belum bisa dikirim. Cek lagi isinya.",
+      "failed": "Gagal mengirim. Coba lagi sebentar lagi."
+    }
+  },
   "Nav": {
     "label": "Navigasi utama",
     "home": "Beranda",
@@ -395,7 +415,8 @@
     "src5": "Bank Indonesia, Survei Harga Properti Residensial Triwulan III 2026: KPR membiayai 70,68% pembelian rumah primer.",
     "src6": "BPS, backlog perumahan 2026: backlog kepemilikan 12,39%, 9,29 juta rumah tangga.",
     "disclaimer": "Kira adalah alat simulasi dan edukasi, bukan saran investasi.",
-    "sourceCode": "Kode sumber di GitHub"
+    "sourceCode": "Kode sumber di GitHub",
+    "caseStudy": "Studi kasus"
   },
   "Kira": {
     "title": "Kira",

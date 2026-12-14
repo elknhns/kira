@@ -223,6 +223,17 @@ type CreditVActiveInstallment struct {
 	MonthsLeft    interface{}
 }
 
+type FeedbackMessage struct {
+	ID        int64
+	CreatedAt time.Time
+	Day       time.Time
+	Client    string
+	Page      string
+	Locale    string
+	Sentiment int16
+	Message   string
+}
+
 type GoalsGoal struct {
 	EnvelopeID   uuid.UUID
 	TargetAmount decimal.Decimal

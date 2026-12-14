@@ -17,6 +17,26 @@
     "light": "Light",
     "dark": "Dark"
   },
+  "Feedback": {
+    "open": "Send feedback",
+    "title": "Feedback for Kira",
+    "helpful": "Is Kira helpful?",
+    "yes": "Yes",
+    "no": "No",
+    "messageLabel": "What could be better? (optional)",
+    "privacy": "Please don't include personal data. Only the page, language, rating and this message are stored: no email, name or IP.",
+    "send": "Send",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "thanksTitle": "Thank you!",
+    "thanks": "Your feedback is saved and will be read by Kira's maker.",
+    "error": {
+      "limit": "Today's feedback limit is reached. Please try again tomorrow.",
+      "invalid": "This feedback can't be sent. Please check it.",
+      "failed": "Couldn't send. Please try again in a moment."
+    }
+  },
   "Nav": {
     "label": "Main navigation",
     "home": "Home",
@@ -395,7 +415,8 @@
     "src5": "Bank Indonesia, Residential Property Price Survey Q3 2026: KPR finances 70.68% of primary-market purchases.",
     "src6": "BPS, housing backlog 2026: backlog 1 at 12.39%, 9.29 million households.",
     "disclaimer": "Kira is a simulation and education tool, not investment advice.",
-    "sourceCode": "Source on GitHub"
+    "sourceCode": "Source on GitHub",
+    "caseStudy": "Case study"
   },
   "Kira": {
     "title": "Kira",

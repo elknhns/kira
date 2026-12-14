@@ -311,6 +311,21 @@ paths:
       responses:
         "204": { description: Tercatat }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/feedback:
+    post:
+      operationId: submitFeedback
+      summary: Simpan satu feedback pengunjung (tanpa data pribadi)
+      description: >-
+        Dipanggil server web, bukan browser. Ditolak dengan 429 FEEDBACK_DAILY_LIMIT kalau client
+        atau total hari ini sudah mencapai batas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackIn" }
+      responses:
+        "204": { description: Tersimpan }
+        default: { $ref: "#/components/responses/Problem" }
 components:
   responses:
     Problem:
@@ -923,6 +938,15 @@ components:
           type: string
           pattern: '^\d+(\.\d{1,6})?$'
           description: Biaya dalam USD sebagai string desimal (maks. 6 angka di belakang koma).
+    FeedbackIn:
+      type: object
+      required: [client, page, locale, sentiment, message]
+      properties:
+        client: { type: string, maxLength: 64, description: Hash IP pengunjung (bukan IP mentah) }
+        page: { type: string, minLength: 1, maxLength: 200, description: Path tanpa query, mis. /id/simulate }
+        locale: { type: string, enum: [id, en] }
+        sentiment: { type: integer, minimum: -1, maximum: 1, description: "-1 tidak membantu, 0 tanpa penilaian, 1 membantu" }
+        message: { type: string, maxLength: 1000 }
     Problem:
       type: object
       required: [type, title, status, code]

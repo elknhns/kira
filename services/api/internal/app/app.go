@@ -11,6 +11,7 @@ import (
 	"kira/services/api/internal/aiquota"
 	"kira/services/api/internal/budget"
 	"kira/services/api/internal/credit"
+	"kira/services/api/internal/feedback"
 	"kira/services/api/internal/goals"
 	"kira/services/api/internal/httpapi"
 	"kira/services/api/internal/ledger"
@@ -21,16 +22,17 @@ import (
 )
 
 type App struct {
-	DB      *pgxpool.Pool
-	Ledger  *ledger.Ledger
-	Market  *market.Market
-	Credit  *credit.Credit
-	Reports *reports.Reports
-	Goals   *goals.Goals
-	Sim     *sim.Sim
-	Budget  *budget.Budget
-	Quota   *aiquota.Quota
-	Handler http.Handler
+	DB       *pgxpool.Pool
+	Ledger   *ledger.Ledger
+	Market   *market.Market
+	Credit   *credit.Credit
+	Reports  *reports.Reports
+	Goals    *goals.Goals
+	Sim      *sim.Sim
+	Budget   *budget.Budget
+	Quota    *aiquota.Quota
+	Feedback *feedback.Feedback
+	Handler  http.Handler
 }
 
 func New(ctx context.Context, cfg platform.Config) (*App, error) {
@@ -45,9 +47,11 @@ func New(ctx context.Context, cfg platform.Config) (*App, error) {
 	a.Sim = sim.New(a.Reports, a.Credit, a.Goals)
 	a.Budget = budget.New(db, a.Ledger)
 	a.Quota = aiquota.New(db, aiquota.Limits{PerClientDaily: cfg.AIPerClientDaily, TotalDaily: cfg.AITotalDaily, MonthlyBudget: cfg.AIMonthlyBudget})
+	// Feedback: cukup untuk pengunjung sungguhan, terlalu sedikit untuk dijadikan tempat sampah.
+	a.Feedback = feedback.New(db, feedback.Limits{PerClientDaily: 5, TotalDaily: 300})
 	a.Handler = httpapi.Router(httpapi.Deps{
 		DB: db, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, Goals: a.Goals, Sim: a.Sim,
-		Budget: a.Budget, Market: a.Market, Quota: a.Quota, DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
+		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
 	})
 	return a, nil
 }

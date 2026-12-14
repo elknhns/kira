@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://kira-nine-cyan.vercel.app"><strong>Live demo →</strong></a>
+  &nbsp;·&nbsp; <a href="docs/CASE_STUDY.md"><strong>Case study</strong></a>
   &nbsp;·&nbsp; <a href="docs/TECH_DESIGN.md">Tech design</a>
   &nbsp;·&nbsp; <a href="docs/PLAN.md">Plan</a>
   &nbsp;·&nbsp; <a href="docs/adr/">ADRs</a>
@@ -194,7 +195,7 @@ Measured, not estimated.
 
 The last three are **budgets enforced in CI** on every push ([`perf/`](apps/web/perf)): a regression fails the build. They already caught two things: the AI consent card rendered only after hydration (LCP 3.5 s on the assistant page, now server-rendered) and Sentry's browser SDK adding 61 KB to every page (now loaded only when an error happens).
 
-Not yet measured: a mid-range Android phone (week 8).
+Lab numbers approximate a budget phone; real-device results and the checklist live in [docs/DEVICE_TESTING.md](docs/DEVICE_TESTING.md).
 
 ---
 
@@ -209,6 +210,7 @@ Not yet measured: a mid-range Android phone (week 8).
 - **Accessibility**: every chart has a matching data table for screen readers, and controls are labelled in both languages. Dark mode re-maps the same design tokens and is axe-tested on every page.
 - **[Storybook](https://kira-storybook.vercel.app)**: charts, UI primitives and Kira's tool cards, in light and dark. Every story is also a test (Vitest browser mode): it renders, runs its interaction (`play`) and fails on any axe violation.
 - **Visual regression**: Playwright screenshots of every chart story in light and dark, compared against baselines in a pinned Linux container (`.github/workflows/visual.yml`).
+- **Privacy-respecting analytics and feedback**: Vercel Web Analytics without cookies, with query strings stripped (simulator URLs contain the visitor's numbers). A feedback button stores only the page path, language, rating and message; no email, name or IP.
 - **Error monitoring**: Sentry on the Next.js server, the browser (lazy-loaded) and the Go API (panics and 5xx), with user data, headers, cookies, bodies and AI inputs/outputs switched off.
 - `task check` runs everything CI runs: gofmt, vet (native and `js/wasm`), Go tests with `-race`, parity, ESLint, type-checking and Vitest.
 
@@ -248,6 +250,7 @@ task dev:web
 | `task check` | Everything CI checks |
 | `task storybook` | Storybook on :6006 (`task test:storybook` runs every story as a test) |
 | `task test:perf` | INP budget for the simulator slider against a running app |
+| `task feedback` | Latest visitor feedback from `DATABASE_URL` (`-- -n 100` for more) |
 | `task eval` | Run the Ask Kira eval set against a running API (needs `AI_GATEWAY_API_KEY`); writes [`docs/evals.md`](docs/evals.md) |
 
 ---
@@ -283,7 +286,7 @@ The plan is eight weeks at ~15–20 hours per week, deployed from week 1. Weeks 
 - [x] **Week 5, Ask Kira v1:** streaming bilingual chat, read-only tools plus `run_projection`, chart cards in chat, guardrails and usage limits
 - [x] **Week 6, Ask Kira v2 + Monte Carlo:** financial health check, wedding and supporting-parents scenarios, eval set (15 questions, ≥ 90% pass) in CI, fan chart with "chance of reaching your goal"
 - [ ] **Week 7, Craft:** ✅ Storybook with interaction + a11y tests, ✅ visual regression for charts, ✅ Lighthouse + INP budgets in CI, ✅ dark mode, ✅ error monitoring (Sentry), ✅ [Storybook deployed](https://kira-storybook.vercel.app); left: connect the Sentry account
-- [ ] **Week 8, Story:** case study, demo video, real-device testing, privacy-respecting analytics
+- [ ] **Week 8, Story:** ✅ [case study](docs/CASE_STUDY.md) with a demo GIF, ✅ privacy-respecting analytics + feedback button, ✅ [real-device checklist](docs/DEVICE_TESTING.md); left: run it on a mid-range Android phone and an iPhone
 
 ---
 

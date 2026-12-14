@@ -27,6 +27,12 @@ tasks:
       - task: db:migrate
       - task: seed
 
+  feedback:
+    desc: Tampilkan feedback pengunjung terbaru dari DATABASE_URL (mis. -- -n 100)
+    dir: services/api
+    cmds:
+      - 'go run ./cmd/feedback {{.CLI_ARGS}}'
+
   seed:
     desc: Isi data persona Raka untuk user demo
     dir: services/api

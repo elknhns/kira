@@ -19,6 +19,7 @@
     "@ai-sdk/react": "^4.0.201",
     "@kira/api-client": "workspace:*",
     "@sentry/nextjs": "11.23.0",
+    "@vercel/analytics": "^2.0.1",
     "@visx/curve": "4.0.0",
     "@visx/group": "4.0.0",
     "@visx/responsive": "4.0.0",

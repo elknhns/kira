@@ -70,3 +70,12 @@ export const MonitorIcon = (p: IconProps) => (
     <path d="M8 20h8M12 16v4" />
   </Base>
 );
+export const ChatIcon = (p: IconProps) => (
+  <Base {...p}><path d="M5 18.5 3.5 21l.5-4A8 8 0 1 1 7.5 19.3z" /><path d="M8.5 11h7M8.5 14h4" /></Base>
+);
+export const ThumbUpIcon = (p: IconProps) => (
+  <Base {...p}><path d="M7 10v10H4V10zM7 10l4-6.5c1.4 0 2.3 1.2 2 2.5l-.8 3.5H19a2 2 0 0 1 2 2.3l-1.2 6.5A2 2 0 0 1 17.8 20H7" /></Base>
+);
+export const ThumbDownIcon = (p: IconProps) => (
+  <Base {...p}><path d="M17 14V4h3v10zM17 14l-4 6.5c-1.4 0-2.3-1.2-2-2.5l.8-3.5H5a2 2 0 0 1-2-2.3l1.2-6.5A2 2 0 0 1 6.2 4H17" /></Base>
+);

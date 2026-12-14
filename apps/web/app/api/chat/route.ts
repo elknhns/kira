@@ -7,7 +7,8 @@ import {
 } from "ai";
 import { MODEL, checkAnswer, costOf, streamKira } from "@/features/kira/agent";
 import type { CheckLocale } from "@/features/kira/numbers";
-import { clientKey, recordUsage, takeQuota } from "@/features/kira/quota";
+import { recordUsage, takeQuota } from "@/features/kira/quota";
+import { clientKey } from "@/lib/visitor";
 import { kiraTools } from "@/features/kira/tools";
 import { MAX_INPUT_CHARS, type ChatError, type KiraUIMessage } from "@/features/kira/types";
 
