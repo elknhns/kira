@@ -354,6 +354,8 @@ Persiapan yang sudah ikut terbayar di 8 minggu ini: desain mobile-first, engine 
 | Input data v1 | **Akun & saldo awal, catat transaksi, amplop & aturan gajian** | Utang, limit kredit & tujuan tetap dari seed/belakangan |
 | Integrasi bank | **Tidak di beta; diganti impor mutasi (CSV + e-statement PDF)** | Agregator (Brankas, Brick, Ayoconnect) butuh badan usaha, kontrak & biaya per panggilan; payment gateway (Midtrans, Xendit) hanya untuk menerima pembayaran |
 
+**Desain alur:** baris "Beta tertutup" di [prototype](https://claude.ai/artifact/MFG2SCbtm7dyvfwJENkHSe): diagram alur, lalu layar Masuk/Daftar, Beranda kosong, Impor mutasi, Tambah cepat, Jalankan gajian, Data & privasi.
+
 **Prinsip:** setiap milestone tetap live di produksi, dan fitur yang belum siap disembunyikan untuk user beta (bukan cabang panjang).
 
 | Milestone | Fokus | Isi | Selesai kalau… |
