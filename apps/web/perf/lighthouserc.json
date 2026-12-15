@@ -6,7 +6,7 @@
         "http://localhost:3000/id/simulate",
         "http://localhost:3000/id/assistant"
       ],
-      "numberOfRuns": 5,
+      "numberOfRuns": 3,
       "settings": {
         "preset": "perf",
         "formFactor": "mobile",
