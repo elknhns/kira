@@ -13,6 +13,54 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const accountMovements = `-- name: AccountMovements :many
+SELECT j.entry_date, p.amount
+  FROM ledger.postings p
+  JOIN ledger.journal_entries j ON j.id = p.entry_id AND j.kind = 'normal'
+ WHERE j.user_id = $1 AND p.account_id = $2
+   AND j.entry_date BETWEEN $3 AND $4
+   AND NOT EXISTS (SELECT 1 FROM ledger.journal_entries r WHERE r.reverses_id = j.id)
+`
+
+type AccountMovementsParams struct {
+	UserID    uuid.UUID
+	AccountID uuid.UUID
+	FromDate  time.Time
+	ToDate    time.Time
+}
+
+type AccountMovementsRow struct {
+	EntryDate time.Time
+	Amount    decimal.Decimal
+}
+
+// Uang masuk/keluar satu akun per tanggal dari jurnal normal yang belum dikoreksi, untuk
+// menandai baris impor yang mungkin sudah dicatat manual.
+func (q *Queries) AccountMovements(ctx context.Context, arg AccountMovementsParams) ([]AccountMovementsRow, error) {
+	rows, err := q.db.Query(ctx, accountMovements,
+		arg.UserID,
+		arg.AccountID,
+		arg.FromDate,
+		arg.ToDate,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AccountMovementsRow
+	for rows.Next() {
+		var i AccountMovementsRow
+		if err := rows.Scan(&i.EntryDate, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const balancesAt = `-- name: BalancesAt :many
 SELECT d.as_of::date AS as_of, a.id AS account_id, a.type, a.subtype, a.currency,
        coalesce(sum(p.amount), 0)::numeric(19,4) AS balance
@@ -57,6 +105,42 @@ func (q *Queries) BalancesAt(ctx context.Context, arg BalancesAtParams) ([]Balan
 			&i.Currency,
 			&i.Balance,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const categoryHints = `-- name: CategoryHints :many
+SELECT j.description, p.account_id AS category_id
+  FROM ledger.journal_entries j
+  JOIN ledger.postings p ON p.entry_id = j.id
+  JOIN ledger.accounts a ON a.id = p.account_id AND a.type IN ('income', 'expense') AND a.archived_at IS NULL
+ WHERE j.user_id = $1 AND j.kind = 'normal'
+ ORDER BY j.entry_date DESC, j.created_at DESC
+ LIMIT 500
+`
+
+type CategoryHintsRow struct {
+	Description string
+	CategoryID  uuid.UUID
+}
+
+// Kategori dari 500 jurnal normal terbaru beserta deskripsinya, untuk saran kategori saat impor.
+func (q *Queries) CategoryHints(ctx context.Context, userID uuid.UUID) ([]CategoryHintsRow, error) {
+	rows, err := q.db.Query(ctx, categoryHints, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CategoryHintsRow
+	for rows.Next() {
+		var i CategoryHintsRow
+		if err := rows.Scan(&i.Description, &i.CategoryID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -164,6 +248,38 @@ func (q *Queries) EntryHeader(ctx context.Context, id uuid.UUID) (EntryHeaderRow
 		&i.Kind,
 	)
 	return i, err
+}
+
+const existingKeys = `-- name: ExistingKeys :many
+SELECT idempotency_key::text AS key
+  FROM ledger.journal_entries
+ WHERE user_id = $1 AND idempotency_key = ANY($2::text[])
+`
+
+type ExistingKeysParams struct {
+	UserID uuid.UUID
+	Keys   []string
+}
+
+// Idempotency key yang sudah tercatat, untuk menandai baris impor yang sudah pernah diimpor.
+func (q *Queries) ExistingKeys(ctx context.Context, arg ExistingKeysParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, existingKeys, arg.UserID, arg.Keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const flows = `-- name: Flows :many

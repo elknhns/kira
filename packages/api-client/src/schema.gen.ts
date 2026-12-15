@@ -173,6 +173,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Baca mutasi CSV dengan pemetaan kolom; tandai yang sudah diimpor atau mungkin dobel. Tidak menulis apa pun. */
+        post: operations["previewImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Catat baris pilihan (maksimal 200 per permintaan, aman diulang) dan simpan pemetaan kolom akun ini */
+        post: operations["commitImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/profiles/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pemetaan kolom terakhir untuk akun ini (kosong bila belum pernah impor) */
+        get: operations["getImportProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/debts": {
         parameters: {
             query?: never;
@@ -713,6 +764,86 @@ export interface components {
         NewCategory: {
             name: string;
             kind: components["schemas"]["CategoryKind"];
+        };
+        /** @description Kolom dihitung dari 0. Nominal dari amount_col (opsional sign_col DB/CR) atau debit_col + credit_col. */
+        CsvMapping: {
+            /** @enum {string} */
+            delimiter?: "comma" | "semicolon" | "tab";
+            skip_rows?: number;
+            date_col?: number;
+            /** @enum {string} */
+            date_format?: "dmy" | "ymd" | "mdy" | "dm";
+            desc_cols?: number[];
+            amount_col?: number;
+            sign_col?: number;
+            debit_col?: number;
+            credit_col?: number;
+            /** @enum {string} */
+            decimal_sep?: "." | ",";
+            invert?: boolean;
+        };
+        ImportPreviewRequest: {
+            /** Format: uuid */
+            account_id: string;
+            content: string;
+            mapping: components["schemas"]["CsvMapping"];
+        };
+        /** @enum {string} */
+        ImportRowStatus: "new" | "imported" | "possible_duplicate" | "invalid";
+        ImportRow: {
+            line: number;
+            key: string;
+            /** Format: date */
+            date: string;
+            description: string;
+            amount: components["schemas"]["Money"];
+            status: components["schemas"]["ImportRowStatus"];
+            /** @enum {string} */
+            error?: "amount" | "zero" | "future";
+            /** Format: uuid */
+            suggested_category_id?: string;
+        };
+        ImportPreview: {
+            /** @enum {string} */
+            delimiter: "comma" | "semicolon" | "tab";
+            /** @description Baris mentah teratas, untuk memilih kolom */
+            sample: string[][];
+            lines: number;
+            mapping_complete: boolean;
+            rows: components["schemas"]["ImportRow"][];
+            /** @description Baris yang tanggalnya tidak terbaca (judul */
+            skipped: number;
+        };
+        /** @description Isi category_id (pengeluaran/pemasukan sesuai tanda amount) atau transfer_account_id. */
+        ImportDecision: {
+            key: string;
+            /** Format: date */
+            date: string;
+            description: string;
+            amount: components["schemas"]["Money"];
+            /** Format: uuid */
+            category_id?: string;
+            /** Format: uuid */
+            transfer_account_id?: string;
+            /** Format: uuid */
+            envelope_id?: string;
+        };
+        ImportCommitRequest: {
+            /** Format: uuid */
+            account_id: string;
+            mapping: components["schemas"]["CsvMapping"];
+            rows: components["schemas"]["ImportDecision"][];
+        };
+        ImportResult: {
+            created: number;
+            existing: number;
+            failed: {
+                key: string;
+                detail: string;
+            }[];
+        };
+        ImportProfile: {
+            mapping?: components["schemas"]["CsvMapping"];
         };
         EntryPage: {
             entries: components["schemas"]["Entry"][];
@@ -1457,6 +1588,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntryRef"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    commitImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getImportProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportProfile"];
                 };
             };
             default: components["responses"]["Problem"];

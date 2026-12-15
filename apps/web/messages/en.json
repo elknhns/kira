@@ -694,6 +694,94 @@
       "archived": "This account is archived.",
       "notFound": "Not found; reload the page.",
       "generic": "Couldn't save. Please try again shortly."
+    },
+    "import": "Import"
+  },
+  "Import": {
+    "title": "Import statement",
+    "intro": "Upload a CSV statement from internet banking. Kira reads the columns, suggests categories, and skips anything already imported.",
+    "loadError": "Accounts could not be loaded. Try reloading.",
+    "noAccounts": "No account to import into yet.",
+    "toAccounts": "Add an account",
+    "demoNote": "Demo mode: you can try reading a file, but saving needs a sign-in.",
+    "account": "Account",
+    "file": "Statement file (CSV, max 1 MB)",
+    "privacy": "The file is only read for the preview and is not stored. Only your column choices for this account are remembered.",
+    "reading": "Reading file…",
+    "mappingTitle": "Choose columns",
+    "mappingHint": "Match the file's columns to date, description, and amount. These choices are remembered for the next import into this account.",
+    "column": "Column {n}",
+    "pick": "Choose a column",
+    "none": "None",
+    "delimiter": "Column separator",
+    "delim": {
+      "comma": "Comma (,)",
+      "semicolon": "Semicolon (;)",
+      "tab": "Tab"
+    },
+    "skipRows": "Skip top rows",
+    "dateCol": "Date column",
+    "dateFormat": "Date format",
+    "format": {
+      "dmy": "Day/month/year (31/12/2026)",
+      "ymd": "Year-month-day (2026-12-31)",
+      "mdy": "Month/day/year (12/31/2026)",
+      "dm": "Day/month without year (31/12)"
+    },
+    "descCol": "Description column",
+    "descCol2": "Extra description (optional)",
+    "amountMode": "Amount",
+    "amountSingle": "One column",
+    "amountSplit": "Separate debit & credit",
+    "amountCol": "Amount column",
+    "signCol": "DB/CR column (optional)",
+    "debitCol": "Debit column (out)",
+    "creditCol": "Credit column (in)",
+    "decimalSep": "Decimal separator",
+    "sep": {
+      "auto": "Automatic",
+      "dot": "Dot (1,000.50)",
+      "comma": "Comma (1.000,50)"
+    },
+    "invert": "Spending is written as positive (flip sign)",
+    "applyMapping": "Read with these columns",
+    "editMapping": "Change columns",
+    "counts": "{total} transactions: {new} new, {imported} already imported, {dup} possibly recorded, {invalid} unreadable. {skipped} other rows skipped.",
+    "selectAll": "Select everything not yet recorded",
+    "include": "Import {description}",
+    "line": "row {n}",
+    "status": {
+      "imported": "Already imported",
+      "possible_duplicate": "Possibly recorded",
+      "invalid": "Unreadable"
+    },
+    "rowError": {
+      "amount": "amount unreadable",
+      "zero": "zero amount",
+      "future": "date in the future"
+    },
+    "target": "Category or account",
+    "pickTarget": "Choose a category…",
+    "expenseCats": "Spending",
+    "incomeCats": "Income",
+    "transferTo": "Transfer to account",
+    "transferFrom": "Transfer from account",
+    "envelope": "Envelope",
+    "unassigned": "Unassigned",
+    "save": "{n, plural, =0 {Select transactions first} other {Save # transactions}}",
+    "saving": "Saving {done} of {total}…",
+    "done": "{created} transactions recorded.{existing, plural, =0 {} other { # already existed.}}",
+    "failed": "{n} transactions failed:",
+    "seeTransactions": "See this account's transactions",
+    "error": {
+      "tooBig": "The file can be at most 1 MB.",
+      "nothing": "No transactions selected yet.",
+      "target": "Choose a category or account for every transaction being imported.",
+      "mapping": "Choose the date, description, and amount columns first.",
+      "demo": "Demo mode is view-only. Sign in to save.",
+      "invalid": "The file or column choices are not valid.",
+      "notFound": "Account not found.",
+      "generic": "Something went wrong. Try again; saved transactions will not be duplicated."
     }
   }
 }

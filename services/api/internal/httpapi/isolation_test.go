@@ -45,7 +45,7 @@ func newFixture(t *testing.T) *fixture {
 	t.Cleanup(a.DB.Close)
 	h := httpapi.Router(httpapi.Deps{
 		DB: a.DB, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, Goals: a.Goals, Sim: a.Sim,
-		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Profile: a.Profile,
+		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Profile: a.Profile, Importer: a.Importer,
 		Auth: tokenIsUser{}, DemoUserID: demo,
 	})
 	return &fixture{h: h, demo: demo}
@@ -147,6 +147,7 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 		{http.MethodGet, "/v1/rules"},
 		{http.MethodGet, "/v1/me"},
 		{http.MethodGet, "/v1/categories"},
+		{http.MethodGet, "/v1/imports/profiles/" + account.String()},
 		{http.MethodPost, "/v1/rules/" + rule.String() + "/preview"},
 		{http.MethodPost, "/v1/rules/" + rule.String() + "/run"},
 		{http.MethodPatch, "/v1/accounts/" + account.String()},
@@ -169,9 +170,20 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 			t.Errorf("B %s %s = %d, mau 404", c.method, c.path, code)
 		}
 	}
-	for _, c := range cases[14:] {
+	for _, c := range cases[15:] {
 		if code, _ := f.do(t, c.method, c.path, userB.String()); code != http.StatusNotFound {
 			t.Errorf("B %s %s = %d, mau 404", c.method, c.path, code)
+		}
+	}
+	// Impor ke akun A: B tidak bisa membaca maupun mencatat (akun tampak tidak ada).
+	importBodies := map[string]string{
+		"/v1/imports/preview": `{"account_id":"` + account.String() + `","content":"01/11/2026,X,-1000","mapping":{"date_col":0,"desc_cols":[1],"amount_col":2}}`,
+		"/v1/imports/commit": `{"account_id":"` + account.String() + `","mapping":{"date_col":0,"desc_cols":[1],"amount_col":2},` +
+			`"rows":[{"key":"0123456789abcdef01234567","date":"2026-11-01","description":"X","amount":"-1000","category_id":"` + ids[1] + `"}]}`,
+	}
+	for path, body := range importBodies {
+		if code, out := f.doBody(t, http.MethodPost, path, userB.String(), body); code != http.StatusNotFound {
+			t.Errorf("B POST %s ke akun A = %d, mau 404: %s", path, code, out)
 		}
 	}
 	// Dan memang tidak ada yang berubah pada akun A.
@@ -214,6 +226,7 @@ func TestDemoUserIsReadOnly(t *testing.T) {
 		{http.MethodPost, "/v1/entries", `{}`},
 		{http.MethodPost, "/v1/entries/" + uuid.NewString() + "/reverse", `{}`},
 		{http.MethodPost, "/v1/categories", `{"name":"X","kind":"expense"}`},
+		{http.MethodPost, "/v1/imports/commit", `{"account_id":"` + account.String() + `","mapping":{},"rows":[]}`},
 	}
 	for _, c := range writes {
 		if code, body := f.doBody(t, c.method, c.path, demo, c.body); code != http.StatusForbidden {

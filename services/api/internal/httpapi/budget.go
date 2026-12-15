@@ -133,8 +133,10 @@ func (s *server) listRules(w http.ResponseWriter, r *http.Request) {
 }
 
 // decodeBody membaca body JSON opsional; body kosong = nilai nol.
-func decodeBody(r *http.Request, v any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<16))
+func decodeBody(r *http.Request, v any) error { return decodeBodyMax(r, v, 1<<16) }
+
+func decodeBodyMax(r *http.Request, v any, limit int64) error {
+	dec := json.NewDecoder(http.MaxBytesReader(nil, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil && !errors.Is(err, io.EOF) {
 		return fmt.Errorf("%w: body JSON tidak valid", errBadParam)

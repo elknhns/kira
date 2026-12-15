@@ -328,6 +328,13 @@ type GoalsGoal struct {
 	Priority     int16
 }
 
+type ImporterCsvProfile struct {
+	UserID    uuid.UUID
+	AccountID uuid.UUID
+	Mapping   []byte
+	UpdatedAt time.Time
+}
+
 type LedgerAccount struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID

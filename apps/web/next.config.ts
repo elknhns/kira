@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   // Default-nya kiri bawah, menutupi tombol bahasa & tema di sidebar.
   devIndicators: { position: "bottom-right" },
+  // Impor mutasi mengirim isi CSV (maks. 1 MB) lewat server action; default Next 1 MB pas-pasan.
+  experimental: { serverActions: { bodySizeLimit: "2mb" } },
   partialPrefetching: true,
   transpilePackages: ["@kira/api-client"],
   turbopack: {

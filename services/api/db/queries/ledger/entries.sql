@@ -83,3 +83,29 @@ SELECT DISTINCT ON (p.account_id) p.account_id AS category_id, ap.envelope_id
   JOIN ledger.envelopes e ON e.id = ap.envelope_id AND e.kind IN ('spending', 'goal') AND e.archived_at IS NULL
  WHERE j.user_id = $1
  ORDER BY p.account_id, j.entry_date DESC, j.created_at DESC;
+
+-- name: ExistingKeys :many
+-- Idempotency key yang sudah tercatat, untuk menandai baris impor yang sudah pernah diimpor.
+SELECT idempotency_key::text AS key
+  FROM ledger.journal_entries
+ WHERE user_id = sqlc.arg(user_id) AND idempotency_key = ANY(sqlc.arg(keys)::text[]);
+
+-- name: AccountMovements :many
+-- Uang masuk/keluar satu akun per tanggal dari jurnal normal yang belum dikoreksi, untuk
+-- menandai baris impor yang mungkin sudah dicatat manual.
+SELECT j.entry_date, p.amount
+  FROM ledger.postings p
+  JOIN ledger.journal_entries j ON j.id = p.entry_id AND j.kind = 'normal'
+ WHERE j.user_id = sqlc.arg(user_id) AND p.account_id = sqlc.arg(account_id)
+   AND j.entry_date BETWEEN sqlc.arg(from_date) AND sqlc.arg(to_date)
+   AND NOT EXISTS (SELECT 1 FROM ledger.journal_entries r WHERE r.reverses_id = j.id);
+
+-- name: CategoryHints :many
+-- Kategori dari 500 jurnal normal terbaru beserta deskripsinya, untuk saran kategori saat impor.
+SELECT j.description, p.account_id AS category_id
+  FROM ledger.journal_entries j
+  JOIN ledger.postings p ON p.entry_id = j.id
+  JOIN ledger.accounts a ON a.id = p.account_id AND a.type IN ('income', 'expense') AND a.archived_at IS NULL
+ WHERE j.user_id = $1 AND j.kind = 'normal'
+ ORDER BY j.entry_date DESC, j.created_at DESC
+ LIMIT 500;

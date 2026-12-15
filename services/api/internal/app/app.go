@@ -15,6 +15,7 @@ import (
 	"kira/services/api/internal/feedback"
 	"kira/services/api/internal/goals"
 	"kira/services/api/internal/httpapi"
+	"kira/services/api/internal/importer"
 	"kira/services/api/internal/ledger"
 	"kira/services/api/internal/market"
 	"kira/services/api/internal/platform"
@@ -35,6 +36,7 @@ type App struct {
 	Quota    *aiquota.Quota
 	Feedback *feedback.Feedback
 	Profile  *profile.Profile
+	Importer *importer.Importer
 	Handler  http.Handler
 }
 
@@ -53,9 +55,10 @@ func New(ctx context.Context, cfg platform.Config) (*App, error) {
 	// Feedback: cukup untuk pengunjung sungguhan, terlalu sedikit untuk dijadikan tempat sampah.
 	a.Feedback = feedback.New(db, feedback.Limits{PerClientDaily: 5, TotalDaily: 300})
 	a.Profile = profile.New(db, a.Ledger, a.Budget)
+	a.Importer = importer.New(db, a.Ledger)
 	a.Handler = httpapi.Router(httpapi.Deps{
 		DB: db, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, Goals: a.Goals, Sim: a.Sim,
-		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Profile: a.Profile, Auth: auth.New(db), DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
+		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Profile: a.Profile, Importer: a.Importer, Auth: auth.New(db), DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
 	})
 	return a, nil
 }

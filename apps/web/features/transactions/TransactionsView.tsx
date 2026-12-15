@@ -49,7 +49,10 @@ export async function TransactionsView({ filter, locale }: { filter: TxnFilter; 
     <>
       <div className="flex items-center justify-between gap-3">
         <PageTitle>{t("title")}</PageTitle>
-        <Link href="/transactions/new" className="flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-on-primary">{t("new")}</Link>
+        <div className="flex items-center gap-2">
+          <Link href="/transactions/import" className="flex min-h-11 items-center rounded-full border border-primary px-4 text-sm font-bold text-primary">{t("import")}</Link>
+          <Link href="/transactions/new" className="flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-on-primary">{t("new")}</Link>
+        </div>
       </div>
 
       <form method="get" className="grid grid-cols-2 gap-3 rounded-card bg-surface p-4 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
@@ -95,7 +98,8 @@ export async function TransactionsView({ filter, locale }: { filter: TxnFilter; 
 
 /**
  * Nominal yang ditampilkan diambil dari satu posting, tanpa hitungan: posting akun yang difilter,
- * kalau tidak ada filter → posting kategori (dibalik tandanya), selain itu posting akun asal.
+ * kalau tidak ada filter → posting aset untuk jurnal pecahan, posting kategori (dibalik tandanya)
+ * untuk jurnal biasa, selain itu posting akun asal.
  */
 async function Row({ entry: e, focus, locale, canEdit }: { entry: Entry; focus?: string; locale: AppLocale; canEdit: boolean }) {
   const t = await getTranslations("Txn");
@@ -103,8 +107,14 @@ async function Row({ entry: e, focus, locale, canEdit }: { entry: Entry; focus?:
   const category = e.postings.find((p) => p.account_type === "expense" || p.account_type === "income");
   // Dari sisi user, nominal = kebalikan posting kategori: belanja (beban +) tampil −, gaji (pendapatan −) tampil +,
   // dan jurnal baliknya otomatis bertanda sebaliknya. Hanya membalik tanda string, tanpa aritmetika.
+  // Jurnal pecahan (cicilan = pokok + bunga, gaji = bersih + pajak): satu posting kategori hanya
+  // sebagian, jadi pakai posting akun aset/utang = uang yang benar-benar keluar/masuk rekening.
+  const split = category && e.postings.length > 2
+    ? (e.postings.find((p) => p.account_type === "asset") ?? e.postings.find((p) => p.account_type === "liability"))
+    : undefined;
   const picked =
     e.postings.find((p) => p.account_id === focus) ??
+    split ??
     (category ? { ...category, amount: isNegative(category.amount) ? abs(category.amount) : `-${category.amount}` } : e.postings.find((p) => isNegative(p.amount)));
   if (!picked) return null;
   const transfer = !category;

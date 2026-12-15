@@ -33,6 +33,7 @@ import (
 	"kira/services/api/internal/credit"
 	"kira/services/api/internal/feedback"
 	"kira/services/api/internal/goals"
+	"kira/services/api/internal/importer"
 	"kira/services/api/internal/ledger"
 	"kira/services/api/internal/market"
 	"kira/services/api/internal/profile"
@@ -52,6 +53,7 @@ type Deps struct {
 	Quota      *aiquota.Quota
 	Feedback   *feedback.Feedback
 	Profile    *profile.Profile
+	Importer   *importer.Importer
 	Auth       Authenticator
 	DemoUserID uuid.UUID
 	JobsSecret string // kosong = endpoint /internal/jobs mati
@@ -91,6 +93,9 @@ func Router(d Deps) http.Handler {
 		r.Post("/entries/{id}/reverse", s.reverseEntry)
 		r.Get("/categories", s.listCategories)
 		r.Post("/categories", s.createCategory)
+		r.Post("/imports/preview", s.previewImport)
+		r.Post("/imports/commit", s.commitImport)
+		r.Get("/imports/profiles/{account_id}", s.getImportProfile)
 		r.Get("/debts", s.getDebts)
 		r.Get("/goals", s.listGoals)
 		r.Get("/simulation/baseline", s.simulationBaseline)
@@ -253,7 +258,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusNotFound, "TRIGGER_NOT_FOUND", "Jurnal gaji tidak ditemukan", "")
 	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, goals.ErrGoalInvalid), errors.Is(err, budget.ErrInvalidRule), errors.Is(err, errBadParam),
 		errors.Is(err, engine.ErrInvalidInput), errors.Is(err, aiquota.ErrInvalidUsage), errors.Is(err, feedback.ErrInvalid),
-		errors.Is(err, profile.ErrInvalid):
+		errors.Is(err, profile.ErrInvalid), errors.Is(err, importer.ErrInvalid):
 		writeProblem(w, http.StatusBadRequest, "INVALID_REQUEST", "Permintaan tidak valid", err.Error())
 	case errors.Is(err, feedback.ErrDailyLimit):
 		writeProblem(w, http.StatusTooManyRequests, "FEEDBACK_DAILY_LIMIT", "Batas feedback hari ini tercapai", "")

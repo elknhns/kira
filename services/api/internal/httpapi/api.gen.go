@@ -81,6 +81,69 @@ func (e CategoryKind) Valid() bool {
 	}
 }
 
+// Defines values for CsvMappingDateFormat.
+const (
+	Dm  CsvMappingDateFormat = "dm"
+	Dmy CsvMappingDateFormat = "dmy"
+	Mdy CsvMappingDateFormat = "mdy"
+	Ymd CsvMappingDateFormat = "ymd"
+)
+
+// Valid indicates whether the value is a known member of the CsvMappingDateFormat enum.
+func (e CsvMappingDateFormat) Valid() bool {
+	switch e {
+	case Dm:
+		return true
+	case Dmy:
+		return true
+	case Mdy:
+		return true
+	case Ymd:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CsvMappingDecimalSep.
+const (
+	Dot   CsvMappingDecimalSep = "."
+	Empty CsvMappingDecimalSep = ","
+)
+
+// Valid indicates whether the value is a known member of the CsvMappingDecimalSep enum.
+func (e CsvMappingDecimalSep) Valid() bool {
+	switch e {
+	case Dot:
+		return true
+	case Empty:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CsvMappingDelimiter.
+const (
+	CsvMappingDelimiterComma     CsvMappingDelimiter = "comma"
+	CsvMappingDelimiterSemicolon CsvMappingDelimiter = "semicolon"
+	CsvMappingDelimiterTab       CsvMappingDelimiter = "tab"
+)
+
+// Valid indicates whether the value is a known member of the CsvMappingDelimiter enum.
+func (e CsvMappingDelimiter) Valid() bool {
+	switch e {
+	case CsvMappingDelimiterComma:
+		return true
+	case CsvMappingDelimiterSemicolon:
+		return true
+	case CsvMappingDelimiterTab:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Currency.
 const (
 	IDR Currency = "IDR"
@@ -198,6 +261,72 @@ func (e HealthCheckUnit) Valid() bool {
 	case Months:
 		return true
 	case Ratio:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportPreviewDelimiter.
+const (
+	ImportPreviewDelimiterComma     ImportPreviewDelimiter = "comma"
+	ImportPreviewDelimiterSemicolon ImportPreviewDelimiter = "semicolon"
+	ImportPreviewDelimiterTab       ImportPreviewDelimiter = "tab"
+)
+
+// Valid indicates whether the value is a known member of the ImportPreviewDelimiter enum.
+func (e ImportPreviewDelimiter) Valid() bool {
+	switch e {
+	case ImportPreviewDelimiterComma:
+		return true
+	case ImportPreviewDelimiterSemicolon:
+		return true
+	case ImportPreviewDelimiterTab:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportRowError.
+const (
+	Amount ImportRowError = "amount"
+	Future ImportRowError = "future"
+	Zero   ImportRowError = "zero"
+)
+
+// Valid indicates whether the value is a known member of the ImportRowError enum.
+func (e ImportRowError) Valid() bool {
+	switch e {
+	case Amount:
+		return true
+	case Future:
+		return true
+	case Zero:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportRowStatus.
+const (
+	Imported          ImportRowStatus = "imported"
+	Invalid           ImportRowStatus = "invalid"
+	New               ImportRowStatus = "new"
+	PossibleDuplicate ImportRowStatus = "possible_duplicate"
+)
+
+// Valid indicates whether the value is a known member of the ImportRowStatus enum.
+func (e ImportRowStatus) Valid() bool {
+	switch e {
+	case Imported:
+		return true
+	case Invalid:
+		return true
+	case New:
+		return true
+	case PossibleDuplicate:
 		return true
 	default:
 		return false
@@ -567,6 +696,30 @@ type CreditTerms struct {
 	Utilization *string `json:"utilization,omitempty"`
 }
 
+// CsvMapping Kolom dihitung dari 0. Nominal dari amount_col (opsional sign_col DB/CR) atau debit_col + credit_col.
+type CsvMapping struct {
+	AmountCol  *int                  `json:"amount_col,omitempty"`
+	CreditCol  *int                  `json:"credit_col,omitempty"`
+	DateCol    *int                  `json:"date_col,omitempty"`
+	DateFormat *CsvMappingDateFormat `json:"date_format,omitempty"`
+	DebitCol   *int                  `json:"debit_col,omitempty"`
+	DecimalSep *CsvMappingDecimalSep `json:"decimal_sep,omitempty"`
+	Delimiter  *CsvMappingDelimiter  `json:"delimiter,omitempty"`
+	DescCols   *[]int                `json:"desc_cols,omitempty"`
+	Invert     *bool                 `json:"invert,omitempty"`
+	SignCol    *int                  `json:"sign_col,omitempty"`
+	SkipRows   *int                  `json:"skip_rows,omitempty"`
+}
+
+// CsvMappingDateFormat defines model for CsvMapping.DateFormat.
+type CsvMappingDateFormat string
+
+// CsvMappingDecimalSep defines model for CsvMapping.DecimalSep.
+type CsvMappingDecimalSep string
+
+// CsvMappingDelimiter defines model for CsvMapping.Delimiter.
+type CsvMappingDelimiter string
+
 // Currency defines model for Currency.
 type Currency string
 
@@ -832,6 +985,92 @@ type HealthCheckId string
 
 // HealthCheckUnit defines model for HealthCheck.Unit.
 type HealthCheckUnit string
+
+// ImportCommitRequest defines model for ImportCommitRequest.
+type ImportCommitRequest struct {
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Mapping Kolom dihitung dari 0. Nominal dari amount_col (opsional sign_col DB/CR) atau debit_col + credit_col.
+	Mapping CsvMapping       `json:"mapping"`
+	Rows    []ImportDecision `json:"rows"`
+}
+
+// ImportDecision Isi category_id (pengeluaran/pemasukan sesuai tanda amount) atau transfer_account_id.
+type ImportDecision struct {
+	// Amount Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Amount            Money               `json:"amount"`
+	CategoryId        *openapi_types.UUID `json:"category_id,omitempty"`
+	Date              openapi_types.Date  `json:"date"`
+	Description       string              `json:"description"`
+	EnvelopeId        *openapi_types.UUID `json:"envelope_id,omitempty"`
+	Key               string              `json:"key"`
+	TransferAccountId *openapi_types.UUID `json:"transfer_account_id,omitempty"`
+}
+
+// ImportPreview defines model for ImportPreview.
+type ImportPreview struct {
+	Delimiter       ImportPreviewDelimiter `json:"delimiter"`
+	Lines           int                    `json:"lines"`
+	MappingComplete bool                   `json:"mapping_complete"`
+	Rows            []ImportRow            `json:"rows"`
+
+	// Sample Baris mentah teratas, untuk memilih kolom
+	Sample [][]string `json:"sample"`
+
+	// Skipped Baris yang tanggalnya tidak terbaca (judul
+	Skipped int `json:"skipped"`
+}
+
+// ImportPreviewDelimiter defines model for ImportPreview.Delimiter.
+type ImportPreviewDelimiter string
+
+// ImportPreviewRequest defines model for ImportPreviewRequest.
+type ImportPreviewRequest struct {
+	AccountId openapi_types.UUID `json:"account_id"`
+	Content   string             `json:"content"`
+
+	// Mapping Kolom dihitung dari 0. Nominal dari amount_col (opsional sign_col DB/CR) atau debit_col + credit_col.
+	Mapping CsvMapping `json:"mapping"`
+}
+
+// ImportProfile defines model for ImportProfile.
+type ImportProfile struct {
+	// Mapping Kolom dihitung dari 0. Nominal dari amount_col (opsional sign_col DB/CR) atau debit_col + credit_col.
+	Mapping *CsvMapping `json:"mapping,omitempty"`
+}
+
+// ImportResult defines model for ImportResult.
+type ImportResult struct {
+	Created  int `json:"created"`
+	Existing int `json:"existing"`
+	Failed   []struct {
+		Detail string `json:"detail"`
+		Key    string `json:"key"`
+	} `json:"failed"`
+}
+
+// ImportRow defines model for ImportRow.
+type ImportRow struct {
+	// Amount Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Amount              Money               `json:"amount"`
+	Date                openapi_types.Date  `json:"date"`
+	Description         string              `json:"description"`
+	Error               *ImportRowError     `json:"error,omitempty"`
+	Key                 string              `json:"key"`
+	Line                int                 `json:"line"`
+	Status              ImportRowStatus     `json:"status"`
+	SuggestedCategoryId *openapi_types.UUID `json:"suggested_category_id,omitempty"`
+}
+
+// ImportRowError defines model for ImportRow.Error.
+type ImportRowError string
+
+// ImportRowStatus defines model for ImportRowStatus.
+type ImportRowStatus string
 
 // Installment defines model for Installment.
 type Installment struct {
@@ -1365,6 +1604,12 @@ type RecordTransactionJSONRequestBody = NewTransaction
 
 // SubmitFeedbackJSONRequestBody defines body for SubmitFeedback for application/json ContentType.
 type SubmitFeedbackJSONRequestBody = FeedbackIn
+
+// CommitImportJSONRequestBody defines body for CommitImport for application/json ContentType.
+type CommitImportJSONRequestBody = ImportCommitRequest
+
+// PreviewImportJSONRequestBody defines body for PreviewImport for application/json ContentType.
+type PreviewImportJSONRequestBody = ImportPreviewRequest
 
 // CompleteOnboardingJSONRequestBody defines body for CompleteOnboarding for application/json ContentType.
 type CompleteOnboardingJSONRequestBody = OnboardingRequest

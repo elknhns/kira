@@ -694,6 +694,94 @@
       "archived": "Akun ini sudah diarsipkan.",
       "notFound": "Data tidak ditemukan; muat ulang halaman.",
       "generic": "Gagal menyimpan. Coba lagi sebentar lagi."
+    },
+    "import": "Impor"
+  },
+  "Import": {
+    "title": "Impor mutasi",
+    "intro": "Unggah mutasi rekening CSV dari internet banking. Kira membaca kolomnya, menyarankan kategori, dan melewati yang sudah pernah diimpor.",
+    "loadError": "Data akun belum bisa dimuat. Coba muat ulang.",
+    "noAccounts": "Belum ada akun untuk menampung mutasi.",
+    "toAccounts": "Tambah akun",
+    "demoNote": "Mode demo: kamu bisa mencoba membaca file, tapi menyimpan butuh masuk.",
+    "account": "Akun",
+    "file": "File mutasi (CSV, maks. 1 MB)",
+    "privacy": "File hanya dibaca untuk pratinjau dan tidak disimpan. Yang diingat hanya pilihan kolom untuk akun ini.",
+    "reading": "Membaca file…",
+    "mappingTitle": "Pilih kolom",
+    "mappingHint": "Cocokkan kolom file dengan tanggal, keterangan, dan nominal. Pilihan ini diingat untuk impor berikutnya ke akun yang sama.",
+    "column": "Kolom {n}",
+    "pick": "Pilih kolom",
+    "none": "Tidak ada",
+    "delimiter": "Pemisah kolom",
+    "delim": {
+      "comma": "Koma (,)",
+      "semicolon": "Titik koma (;)",
+      "tab": "Tab"
+    },
+    "skipRows": "Lewati baris teratas",
+    "dateCol": "Kolom tanggal",
+    "dateFormat": "Format tanggal",
+    "format": {
+      "dmy": "Hari/bulan/tahun (31/12/2026)",
+      "ymd": "Tahun-bulan-hari (2026-12-31)",
+      "mdy": "Bulan/hari/tahun (12/31/2026)",
+      "dm": "Hari/bulan tanpa tahun (31/12)"
+    },
+    "descCol": "Kolom keterangan",
+    "descCol2": "Keterangan tambahan (opsional)",
+    "amountMode": "Nominal",
+    "amountSingle": "Satu kolom",
+    "amountSplit": "Debet & kredit terpisah",
+    "amountCol": "Kolom nominal",
+    "signCol": "Kolom DB/CR (opsional)",
+    "debitCol": "Kolom debet (keluar)",
+    "creditCol": "Kolom kredit (masuk)",
+    "decimalSep": "Pemisah desimal",
+    "sep": {
+      "auto": "Otomatis",
+      "dot": "Titik (1,000.50)",
+      "comma": "Koma (1.000,50)"
+    },
+    "invert": "Pengeluaran tertulis positif (balik tanda)",
+    "applyMapping": "Baca dengan kolom ini",
+    "editMapping": "Ubah kolom",
+    "counts": "{total} transaksi: {new} baru, {imported} sudah diimpor, {dup} mungkin sudah dicatat, {invalid} tidak terbaca. {skipped} baris lain dilewati.",
+    "selectAll": "Pilih semua yang belum tercatat",
+    "include": "Impor {description}",
+    "line": "baris {n}",
+    "status": {
+      "imported": "Sudah diimpor",
+      "possible_duplicate": "Mungkin sudah dicatat",
+      "invalid": "Tidak terbaca"
+    },
+    "rowError": {
+      "amount": "nominal tidak terbaca",
+      "zero": "nominal nol",
+      "future": "tanggal di masa depan"
+    },
+    "target": "Kategori atau akun",
+    "pickTarget": "Pilih kategori…",
+    "expenseCats": "Pengeluaran",
+    "incomeCats": "Pemasukan",
+    "transferTo": "Transfer ke akun",
+    "transferFrom": "Transfer dari akun",
+    "envelope": "Amplop",
+    "unassigned": "Belum dialokasikan",
+    "save": "{n, plural, =0 {Pilih transaksi dulu} other {Simpan # transaksi}}",
+    "saving": "Menyimpan {done} dari {total}…",
+    "done": "{created} transaksi dicatat.{existing, plural, =0 {} other { # sudah ada sebelumnya.}}",
+    "failed": "{n} transaksi gagal:",
+    "seeTransactions": "Lihat transaksi akun ini",
+    "error": {
+      "tooBig": "File maksimal 1 MB.",
+      "nothing": "Belum ada transaksi yang dipilih.",
+      "target": "Pilih kategori atau akun untuk setiap transaksi yang diimpor.",
+      "mapping": "Pilih kolom tanggal, keterangan, dan nominal dulu.",
+      "demo": "Mode demo hanya bisa melihat. Masuk untuk menyimpan.",
+      "invalid": "File atau pilihan kolom tidak valid.",
+      "notFound": "Akun tidak ditemukan.",
+      "generic": "Ada gangguan. Coba lagi; transaksi yang sudah tersimpan tidak akan dobel."
     }
   }
 }
