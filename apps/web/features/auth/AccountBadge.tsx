@@ -1,10 +1,12 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { getSession } from "@/lib/auth/session";
+import { AddPasskeyButton } from "./AddPasskeyButton";
 import { SignOutButton } from "./SignOutButton";
 
 /**
- * Tanpa sesi: badge "Demo" + tautan Masuk. Dengan sesi: nama user + Keluar.
+ * Tanpa sesi: badge "Demo" + tautan Masuk. Dengan sesi: nama user + Keluar
+ * (+ Tambah passkey di sidebar; di HP lewat AccountFooter karena header sempit).
  * Membaca cookie, jadi selalu dirender di dalam <Suspense> (kerangka tetap prerender).
  */
 export async function AccountBadge({ compact = false }: { compact?: boolean }) {
@@ -19,10 +21,20 @@ export async function AccountBadge({ compact = false }: { compact?: boolean }) {
       </span>
     );
   }
+  if (compact) return <SignOutButton />;
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      {!compact && <span className="truncate text-sm font-semibold">{session.user.name}</span>}
-      <SignOutButton />
-    </span>
+    <div className="flex min-w-0 flex-col">
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate text-sm font-semibold">{session.user.name}</span>
+        <SignOutButton />
+      </span>
+      <AddPasskeyButton />
+    </div>
   );
+}
+
+/** Footer HP: Tambah passkey untuk user yang masuk (sidebar tidak ada di < 768 px). */
+export async function AccountFooter() {
+  const session = await getSession();
+  return session ? <AddPasskeyButton className="items-center" /> : null;
 }

@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Link } from "@/i18n/navigation";
 import { BottomNav } from "./BottomNav";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { AccountBadge } from "@/features/auth/AccountBadge";
+import { AccountBadge, AccountFooter } from "@/features/auth/AccountBadge";
 import { FeedbackButton } from "@/features/feedback/FeedbackButton";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { Sidebar } from "./Sidebar";
@@ -38,8 +38,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pb-32 pt-4 sm:px-6 md:pb-12 md:pt-8">
           {children}
           {/* Di HP sidebar tidak ada: tombol feedback di akhir halaman. */}
-          <footer className="flex justify-center border-t border-line pt-2 md:hidden">
+          <footer className="flex flex-col items-center border-t border-line pt-2 md:hidden">
             <FeedbackButton />
+            <Suspense fallback={null}>
+              <AccountFooter />
+            </Suspense>
           </footer>
         </main>
       </div>

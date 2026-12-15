@@ -527,7 +527,12 @@
     "error": {
       "generic": "Gagal masuk. Periksa email dan kata sandi.",
       "invite": "Butuh kode undangan yang masih berlaku untuk membuat akun.",
-      "inviteInvalid": "Kode tidak dikenal, sudah dipakai, atau kedaluwarsa."
-    }
+      "inviteInvalid": "Kode tidak dikenal, sudah dipakai, atau kedaluwarsa.",
+      "passkey": "Tidak bisa masuk dengan passkey. Tambahkan passkey dulu setelah masuk dengan email, atau coba lagi."
+    },
+    "passkeyAdd": "Tambah passkey",
+    "passkeyAdding": "Menunggu perangkat…",
+    "passkeyAdded": "Passkey ditambahkan. Lain kali masuk tanpa kata sandi.",
+    "passkeyFailed": "Passkey tidak ditambahkan. Coba lagi."
   }
 }

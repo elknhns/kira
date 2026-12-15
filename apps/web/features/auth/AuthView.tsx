@@ -63,7 +63,8 @@ export function AuthView({ googleEnabled }: { googleEnabled: boolean }) {
     start(async () => {
       setError(null);
       const { error: e } = await authClient.signIn.passkey();
-      if (e) fail(e); else done();
+      // Batal di dialog sistem atau belum ada passkey di perangkat ini: bukan soal email/kata sandi.
+      if (e) setError(t("error.passkey")); else done();
     });
 
   const switchMode = (m: Mode) => { setMode(m); setError(null); };

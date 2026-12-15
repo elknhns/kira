@@ -527,7 +527,12 @@
     "error": {
       "generic": "Sign-in failed. Check your email and password.",
       "invite": "A valid invite code is required to create an account.",
-      "inviteInvalid": "Unknown, used, or expired code."
-    }
+      "inviteInvalid": "Unknown, used, or expired code.",
+      "passkey": "Couldn't sign in with a passkey. Add one after signing in with email first, or try again."
+    },
+    "passkeyAdd": "Add a passkey",
+    "passkeyAdding": "Waiting for your device…",
+    "passkeyAdded": "Passkey added. Next time, sign in without a password.",
+    "passkeyFailed": "Passkey not added. Try again."
   }
 }
