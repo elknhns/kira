@@ -12,7 +12,10 @@ import { attachInviteUser, consumeInvite, INVITE_COOKIE } from "./invite";
 export const JWT_ISSUER = "kira-web";
 export const JWT_AUDIENCE = "kira-api";
 
-const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+// Production: BETTER_AUTH_URL (domain tetap, passkey terikat ke situ). Preview: URL deploy itu sendiri.
+const baseURL =
+  process.env.BETTER_AUTH_URL ??
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
 const google =
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
     ? { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET }
