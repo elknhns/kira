@@ -38,6 +38,18 @@ func intParam(r *http.Request, name string, def, lo, hi int) (int, error) {
 	return n, nil
 }
 
+// dateParam: "" = nil; selain itu wajib YYYY-MM-DD.
+func dateParam(v, name string) (*time.Time, error) {
+	if v == "" {
+		return nil, nil
+	}
+	d, err := time.Parse(time.DateOnly, v)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s harus tanggal YYYY-MM-DD", errBadParam, name)
+	}
+	return &d, nil
+}
+
 func uuidParam(v string) (uuid.UUID, error) {
 	id, err := uuid.Parse(v)
 	if err != nil {
@@ -143,6 +155,14 @@ func (s *server) listEntries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.Limit = limit
+	if f.From, err = dateParam(q.Get("from"), "from"); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if f.To, err = dateParam(q.Get("to"), "to"); err != nil {
+		writeError(w, r, err)
+		return
+	}
 	page, err := s.Ledger.Entries(r.Context(), userFrom(r), f)
 	if err != nil {
 		writeError(w, r, err)

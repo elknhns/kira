@@ -5,6 +5,7 @@ import { BottomNav } from "./BottomNav";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { AccountBadge, AccountFooter } from "@/features/auth/AccountBadge";
 import { FeedbackButton } from "@/features/feedback/FeedbackButton";
+import { QuickAddSlot } from "@/features/transactions/QuickAddSlot";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { Sidebar } from "./Sidebar";
 
@@ -35,9 +36,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <ThemeToggle />
           </div>
         </header>
-        <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pb-32 pt-4 sm:px-6 md:pb-12 md:pt-8">
+        <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pb-40 pt-4 sm:px-6 md:pb-28 md:pt-8">
           {children}
-          {/* Di HP sidebar tidak ada: tombol feedback di akhir halaman. */}
+          {/* Di HP sidebar tidak ada: tombol feedback di akhir halaman. Ruang bawah ekstra untuk tombol + Tambah cepat. */}
           <footer className="flex flex-col items-center border-t border-line pt-2 md:hidden">
             <FeedbackButton />
             <Suspense fallback={null}>
@@ -48,6 +49,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <Suspense fallback={null}>
         <BottomNav />
+      </Suspense>
+      <Suspense fallback={null}>
+        <QuickAddSlot />
       </Suspense>
     </div>
   );

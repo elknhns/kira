@@ -146,6 +146,7 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 		{http.MethodGet, "/v1/envelopes"},
 		{http.MethodGet, "/v1/rules"},
 		{http.MethodGet, "/v1/me"},
+		{http.MethodGet, "/v1/categories"},
 		{http.MethodPost, "/v1/rules/" + rule.String() + "/preview"},
 		{http.MethodPost, "/v1/rules/" + rule.String() + "/run"},
 		{http.MethodPatch, "/v1/accounts/" + account.String()},
@@ -168,7 +169,7 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 			t.Errorf("B %s %s = %d, mau 404", c.method, c.path, code)
 		}
 	}
-	for _, c := range cases[13:] {
+	for _, c := range cases[14:] {
 		if code, _ := f.do(t, c.method, c.path, userB.String()); code != http.StatusNotFound {
 			t.Errorf("B %s %s = %d, mau 404", c.method, c.path, code)
 		}
@@ -210,6 +211,9 @@ func TestDemoUserIsReadOnly(t *testing.T) {
 		{http.MethodPatch, "/v1/accounts/" + account.String(), `{"name":"X"}`},
 		{http.MethodPost, "/v1/accounts/" + account.String() + "/archive", `{}`},
 		{http.MethodPost, "/v1/onboarding", `{}`},
+		{http.MethodPost, "/v1/entries", `{}`},
+		{http.MethodPost, "/v1/entries/" + uuid.NewString() + "/reverse", `{}`},
+		{http.MethodPost, "/v1/categories", `{"name":"X","kind":"expense"}`},
 	}
 	for _, c := range writes {
 		if code, body := f.doBody(t, c.method, c.path, demo, c.body); code != http.StatusForbidden {

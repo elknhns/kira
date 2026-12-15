@@ -4,7 +4,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 
 ## Struktur
 - `services/api/`: Go API (chi). Satu folder di `internal/` = satu modul dengan kartu di `doc.go` atau komentar package. Baca kartunya dulu, bukan seluruh isi modul.
-  - `ledger`: satu-satunya penulis buku jurnal & buku amplop.
+  - `ledger`: satu-satunya penulis buku jurnal & buku amplop. Transaksi user lewat `Record` (pengeluaran/pemasukan/transfer/valas); kategori = akun income/expense.
   - `budget`: budget bulanan, aturan gajian (dry-run `Preview` = `Run` lewat `MakePlan`). Tidak menulis uang sendiri; memanggil `ledger`.
   - `market`: kurs ECB, BI-Rate, berita RSS. `credit`: limit & cicilan. `reports`: ringkasan baca-saja.
   - `profile`: pengaturan user + onboarding (`POST /v1/onboarding` sekali di akhir wizard, aman diulang: get-or-create per nama). Memanggil `ledger` & `budget`.
@@ -18,6 +18,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - `packages/api-client`: client TS hasil generate.
 - `apps/web`: Next.js (App Router) + next-intl (`/id`, `/en`).
   - Login: Better Auth di `lib/auth` (route `app/api/auth`, halaman `/login`). `api()` menyisipkan JWT (sesi user, atau user demo bila tanpa sesi).
+  - Transaksi: `features/transactions` (`/transactions`, `/transactions/new`, tombol + Tambah cepat di AppShell untuk user bersesi). `POST /v1/entries` wajib header `Idempotency-Key` (dibuat browser sekali per isian form).
   - Onboarding: `features/onboarding` (wizard `/onboarding`); `OnboardingGate` di layout `(app)` mengarahkan user bersesi yang belum onboarding. Tulis-baca akun (tambah/ganti nama/arsip) hanya tampil untuk user bersesi; demo hanya-baca di Go.
   - `features/kira`: asisten AI (route `app/api/chat`). Semua angka dari tool; LLM tidak menghitung (ADR 0005). Eval di `features/kira/evals` (`task eval`, hasil `docs/evals.md`).
 

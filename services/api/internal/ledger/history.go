@@ -43,9 +43,10 @@ type Entry struct {
 }
 
 type EntryFilter struct {
-	AccountID uuid.UUID // kosong = semua akun
-	Cursor    string    // dari EntryPage.NextCursor
-	Limit     int       // default 30, maksimal 100
+	AccountID uuid.UUID  // kosong = semua akun (kategori juga akun)
+	From, To  *time.Time // rentang tanggal inklusif; nil = terbuka
+	Cursor    string     // dari EntryPage.NextCursor
+	Limit     int        // default 30, maksimal 100
 }
 
 type EntryPage struct {
@@ -61,16 +62,16 @@ func (l *Ledger) Entries(ctx context.Context, user uuid.UUID, f EntryFilter) (En
 	if f.Limit > 100 {
 		f.Limit = 100
 	}
-	p := store.EntriesPageParams{UserID: user, Lim: int32(f.Limit + 1)}
+	p := store.EntriesPageParams{UserID: user, Lim: int32(f.Limit + 1), FromDate: f.From, ToDate: f.To}
 	if f.AccountID != uuid.Nil {
 		p.AccountID = uuid.NullUUID{UUID: f.AccountID, Valid: true}
 	}
 	if f.Cursor != "" {
-		date, id, err := decodeCursor(f.Cursor)
+		date, created, id, err := decodeCursor(f.Cursor)
 		if err != nil {
 			return EntryPage{}, err
 		}
-		p.BeforeDate, p.BeforeID = &date, uuid.NullUUID{UUID: id, Valid: true}
+		p.BeforeDate, p.BeforeCreated, p.BeforeID = &date, &created, uuid.NullUUID{UUID: id, Valid: true}
 	}
 	q := store.New(l.db)
 	rows, err := q.EntriesPage(ctx, p)
@@ -81,7 +82,7 @@ func (l *Ledger) Entries(ctx context.Context, user uuid.UUID, f EntryFilter) (En
 	if len(rows) > f.Limit {
 		rows = rows[:f.Limit]
 		last := rows[len(rows)-1]
-		page.NextCursor = encodeCursor(last.EntryDate, last.ID)
+		page.NextCursor = encodeCursor(last.EntryDate, last.CreatedAt, last.ID)
 	}
 	ids := make([]uuid.UUID, len(rows))
 	byID := make(map[uuid.UUID]int, len(rows))
@@ -107,26 +108,28 @@ func (l *Ledger) Entries(ctx context.Context, user uuid.UUID, f EntryFilter) (En
 	return page, nil
 }
 
-func encodeCursor(date time.Time, id uuid.UUID) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(date.Format(time.DateOnly) + "|" + id.String()))
+func encodeCursor(date, created time.Time, id uuid.UUID) string {
+	raw := date.Format(time.DateOnly) + "|" + created.UTC().Format(time.RFC3339Nano) + "|" + id.String()
+	return base64.RawURLEncoding.EncodeToString([]byte(raw))
 }
 
-func decodeCursor(c string) (time.Time, uuid.UUID, error) {
+func decodeCursor(c string) (time.Time, time.Time, uuid.UUID, error) {
 	bad := fmt.Errorf("%w: cursor tidak valid", ErrInvalidEntry)
 	raw, err := base64.RawURLEncoding.DecodeString(c)
 	if err != nil {
-		return time.Time{}, uuid.Nil, bad
+		return time.Time{}, time.Time{}, uuid.Nil, bad
 	}
-	d, idStr, ok := strings.Cut(string(raw), "|")
-	if !ok {
-		return time.Time{}, uuid.Nil, bad
+	parts := strings.Split(string(raw), "|")
+	if len(parts) != 3 {
+		return time.Time{}, time.Time{}, uuid.Nil, bad
 	}
-	date, err1 := time.Parse(time.DateOnly, d)
-	id, err2 := uuid.Parse(idStr)
-	if err1 != nil || err2 != nil {
-		return time.Time{}, uuid.Nil, bad
+	date, err1 := time.Parse(time.DateOnly, parts[0])
+	created, err2 := time.Parse(time.RFC3339Nano, parts[1])
+	id, err3 := uuid.Parse(parts[2])
+	if err1 != nil || err2 != nil || err3 != nil {
+		return time.Time{}, time.Time{}, uuid.Nil, bad
 	}
-	return date, id, nil
+	return date, created, id, nil
 }
 
 // Reverse membuat jurnal balik untuk entryID: semua posting dibalik tanda, begitu juga cerminnya

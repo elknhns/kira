@@ -126,7 +126,12 @@ paths:
       operationId: listEntries
       summary: Riwayat jurnal, terbaru dulu (cursor pagination)
       parameters:
-        - { name: account_id, in: query, schema: { type: string, format: uuid } }
+        - name: account_id
+          in: query
+          description: Hanya jurnal yang menyentuh akun ini (kategori juga akun).
+          schema: { type: string, format: uuid }
+        - { name: from, in: query, description: Tanggal awal (inklusif), schema: { type: string, format: date } }
+        - { name: to, in: query, description: Tanggal akhir (inklusif), schema: { type: string, format: date } }
         - { name: cursor, in: query, schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
       responses:
@@ -135,6 +140,70 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/EntryPage" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: recordTransaction
+      summary: Catat pengeluaran, pemasukan, atau transfer (idempoten per Idempotency-Key)
+      description: >-
+        Dibuat dengan key yang sama dua kali (mis. klik ganda atau jaringan putus) = satu jurnal saja,
+        dan respons kedua mengembalikan id yang sama. Uang keluar dari akun on-budget diambil dari
+        envelope_id (kosong = Belum dialokasikan). Transfer beda mata uang wajib to_amount.
+        Akun demo read-only: 403 DEMO_READ_ONLY.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewTransaction" }
+      responses:
+        "201":
+          description: Tercatat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntryRef" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/entries/{id}/reverse:
+    post:
+      operationId: reverseEntry
+      summary: Koreksi = jurnal balik (jurnal asli tidak diubah; dipanggil ulang mengembalikan jurnal balik yang sama)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: Jurnal balik dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntryRef" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/categories:
+    get:
+      operationId: listCategories
+      summary: Kategori pemasukan & pengeluaran, dengan amplop terakhir per kategori pengeluaran
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CategoryList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createCategory
+      summary: Buat kategori (nama yang sudah ada dikembalikan, tidak digandakan)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewCategory" }
+      responses:
+        "201":
+          description: Dibuat atau sudah ada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntryRef" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/debts:
     get:
@@ -611,6 +680,56 @@ components:
         postings:
           type: array
           items: { $ref: "#/components/schemas/EntryPosting" }
+    EntryRef:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    TransactionType:
+      type: string
+      enum: [expense, income, transfer]
+    NewTransaction:
+      type: object
+      required: [type, date, amount, account_id]
+      properties:
+        type: { $ref: "#/components/schemas/TransactionType" }
+        date: { type: string, format: date }
+        amount:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Positif, dalam mata uang account_id.
+        account_id: { type: string, format: uuid, description: Akun sumber (pengeluaran/transfer) atau tujuan (pemasukan). }
+        category_id: { type: string, format: uuid, description: Wajib untuk pengeluaran & pemasukan. }
+        to_account_id: { type: string, format: uuid, description: Wajib untuk transfer. }
+        to_amount:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Nominal diterima di to_account_id bila mata uangnya berbeda (kurs tersirat).
+        envelope_id: { type: string, format: uuid }
+        note: { type: string, maxLength: 140 }
+    CategoryKind:
+      type: string
+      enum: [income, expense]
+    Category:
+      type: object
+      required: [id, name, kind, subtype]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/CategoryKind" }
+        subtype: { type: string }
+        last_envelope_id: { type: string, format: uuid, description: Amplop terakhir yang menanggung kategori ini. }
+    CategoryList:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/Category" }
+    NewCategory:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        kind: { $ref: "#/components/schemas/CategoryKind" }
     EntryPage:
       type: object
       required: [entries]

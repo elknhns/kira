@@ -67,6 +67,10 @@ export async function HomeView({ locale }: { locale: AppLocale }) {
       <CashflowCard cf={cf} locale={locale} />
       {news && <NewsCard items={news} locale={locale} />}
 
+      <Link href="/transactions" className="flex min-h-12 items-center justify-between rounded-card bg-surface px-5 font-bold text-primary">
+        {t("seeTransactions")}
+        <ChevronRightIcon width={20} height={20} />
+      </Link>
       <Link href="/accounts" className="flex min-h-12 items-center justify-between rounded-card bg-surface px-5 font-bold text-primary">
         {t("seeAccounts")}
         <ChevronRightIcon width={20} height={20} />

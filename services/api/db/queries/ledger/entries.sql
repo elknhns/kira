@@ -10,16 +10,18 @@ SELECT id FROM ledger.journal_entries WHERE user_id = $1 AND idempotency_key = $
 INSERT INTO ledger.postings (entry_id, account_id, currency, amount) VALUES ($1, $2, $3, $4);
 
 -- name: EntriesPage :many
--- Riwayat jurnal terbaru dulu, keyset pagination pada (entry_date, id).
-SELECT j.id, j.entry_date, j.description, j.kind, j.reverses_id, r.id AS reversed_by
+-- Riwayat jurnal terbaru dulu (tanggal, lalu urutan dicatat), keyset pagination pada (entry_date, created_at, id).
+SELECT j.id, j.entry_date, j.created_at, j.description, j.kind, j.reverses_id, r.id AS reversed_by
   FROM ledger.journal_entries j
   LEFT JOIN ledger.journal_entries r ON r.reverses_id = j.id
  WHERE j.user_id = sqlc.arg(user_id)
    AND (sqlc.narg(account_id)::uuid IS NULL
         OR EXISTS (SELECT 1 FROM ledger.postings p WHERE p.entry_id = j.id AND p.account_id = sqlc.narg(account_id)::uuid))
+   AND (sqlc.narg(from_date)::date IS NULL OR j.entry_date >= sqlc.narg(from_date)::date)
+   AND (sqlc.narg(to_date)::date IS NULL OR j.entry_date <= sqlc.narg(to_date)::date)
    AND (sqlc.narg(before_date)::date IS NULL
-        OR (j.entry_date, j.id) < (sqlc.narg(before_date)::date, sqlc.narg(before_id)::uuid))
- ORDER BY j.entry_date DESC, j.id DESC
+        OR (j.entry_date, j.created_at, j.id) < (sqlc.narg(before_date)::date, sqlc.narg(before_created)::timestamptz, sqlc.narg(before_id)::uuid))
+ ORDER BY j.entry_date DESC, j.created_at DESC, j.id DESC
  LIMIT sqlc.arg(lim);
 
 -- name: PostingsForEntries :many
@@ -68,3 +70,16 @@ SELECT a.id, a.name, a.type, a.subtype, a.currency, sum(p.amount)::numeric(19,4)
    AND j.entry_date BETWEEN sqlc.arg(from_date) AND sqlc.arg(to_date)
  GROUP BY a.id
  ORDER BY a.type, a.created_at;
+
+-- name: LastEnvelopeByCategory :many
+-- Amplop terakhir yang dipakai per kategori pengeluaran (cermin uang keluar ke amplop non-sistem),
+-- untuk mengisi otomatis pilihan amplop di form transaksi.
+SELECT DISTINCT ON (p.account_id) p.account_id AS category_id, ap.envelope_id
+  FROM ledger.postings p
+  JOIN ledger.journal_entries j ON j.id = p.entry_id AND j.kind = 'normal'
+  JOIN ledger.accounts a ON a.id = p.account_id AND a.type = 'expense'
+  JOIN ledger.allocation_entries ae ON ae.journal_entry_id = j.id AND ae.source = 'mirror'
+  JOIN ledger.allocation_postings ap ON ap.entry_id = ae.id AND ap.amount < 0
+  JOIN ledger.envelopes e ON e.id = ap.envelope_id AND e.kind IN ('spending', 'goal') AND e.archived_at IS NULL
+ WHERE j.user_id = $1
+ ORDER BY p.account_id, j.entry_date DESC, j.created_at DESC;

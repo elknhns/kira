@@ -127,7 +127,46 @@ export interface paths {
         /** Riwayat jurnal, terbaru dulu (cursor pagination) */
         get: operations["listEntries"];
         put?: never;
-        post?: never;
+        /**
+         * Catat pengeluaran, pemasukan, atau transfer (idempoten per Idempotency-Key)
+         * @description Dibuat dengan key yang sama dua kali (mis. klik ganda atau jaringan putus) = satu jurnal saja, dan respons kedua mengembalikan id yang sama. Uang keluar dari akun on-budget diambil dari envelope_id (kosong = Belum dialokasikan). Transfer beda mata uang wajib to_amount. Akun demo read-only: 403 DEMO_READ_ONLY.
+         */
+        post: operations["recordTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/entries/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Koreksi = jurnal balik (jurnal asli tidak diubah; dipanggil ulang mengembalikan jurnal balik yang sama) */
+        post: operations["reverseEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kategori pemasukan & pengeluaran, dengan amplop terakhir per kategori pengeluaran */
+        get: operations["listCategories"];
+        put?: never;
+        /** Buat kategori (nama yang sudah ada dikembalikan, tidak digandakan) */
+        post: operations["createCategory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -620,6 +659,60 @@ export interface components {
              */
             reversed_by?: string;
             postings: components["schemas"]["EntryPosting"][];
+        };
+        EntryRef: {
+            /** Format: uuid */
+            id: string;
+        };
+        /** @enum {string} */
+        TransactionType: "expense" | "income" | "transfer";
+        NewTransaction: {
+            type: components["schemas"]["TransactionType"];
+            /** Format: date */
+            date: string;
+            /** @description Positif, dalam mata uang account_id. */
+            amount: components["schemas"]["Money"];
+            /**
+             * Format: uuid
+             * @description Akun sumber (pengeluaran/transfer) atau tujuan (pemasukan).
+             */
+            account_id: string;
+            /**
+             * Format: uuid
+             * @description Wajib untuk pengeluaran & pemasukan.
+             */
+            category_id?: string;
+            /**
+             * Format: uuid
+             * @description Wajib untuk transfer.
+             */
+            to_account_id?: string;
+            /** @description Nominal diterima di to_account_id bila mata uangnya berbeda (kurs tersirat). */
+            to_amount?: components["schemas"]["Money"];
+            /** Format: uuid */
+            envelope_id?: string;
+            note?: string;
+        };
+        /** @enum {string} */
+        CategoryKind: "income" | "expense";
+        Category: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["CategoryKind"];
+            subtype: string;
+            /**
+             * Format: uuid
+             * @description Amplop terakhir yang menanggung kategori ini.
+             */
+            last_envelope_id?: string;
+        };
+        CategoryList: {
+            categories: components["schemas"]["Category"][];
+        };
+        NewCategory: {
+            name: string;
+            kind: components["schemas"]["CategoryKind"];
         };
         EntryPage: {
             entries: components["schemas"]["Entry"][];
@@ -1246,7 +1339,12 @@ export interface operations {
     listEntries: {
         parameters: {
             query?: {
+                /** @description Hanya jurnal yang menyentuh akun ini (kategori juga akun). */
                 account_id?: string;
+                /** @description Tanggal awal (inklusif) */
+                from?: string;
+                /** @description Tanggal akhir (inklusif) */
+                to?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -1263,6 +1361,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntryPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    recordTransaction: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTransaction"];
+            };
+        };
+        responses: {
+            /** @description Tercatat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryRef"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reverseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jurnal balik dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryRef"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCategory"];
+            };
+        };
+        responses: {
+            /** @description Dibuat atau sudah ada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryRef"];
                 };
             };
             default: components["responses"]["Problem"];

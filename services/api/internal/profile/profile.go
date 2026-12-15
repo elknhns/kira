@@ -177,6 +177,29 @@ func validate(o Onboarding) error {
 	return nil
 }
 
+type categoryDef struct {
+	name    string
+	kind    ledger.AccountType
+	subtype string
+}
+
+// Kategori bawaan supaya form catat transaksi langsung terpakai; nama mengikuti bahasa wizard
+// (data milik user, bukan teks UI). CreateCategory get-or-create per nama, jadi aman diulang.
+var defaultCategories = map[string][]categoryDef{
+	"id": {
+		{"Makan", ledger.Expense, "food"}, {"Transport", ledger.Expense, "transport"}, {"Belanja", ledger.Expense, "shopping"},
+		{"Tagihan & utilitas", ledger.Expense, "utilities"}, {"Kesehatan", ledger.Expense, "health"},
+		{"Hiburan", ledger.Expense, "entertainment"}, {"Lainnya", ledger.Expense, "other"},
+		{"Bonus & THR", ledger.Income, "thr"}, {"Pemasukan lain", ledger.Income, "other_income"},
+	},
+	"en": {
+		{"Food", ledger.Expense, "food"}, {"Transport", ledger.Expense, "transport"}, {"Shopping", ledger.Expense, "shopping"},
+		{"Bills & utilities", ledger.Expense, "utilities"}, {"Health", ledger.Expense, "health"},
+		{"Entertainment", ledger.Expense, "entertainment"}, {"Other", ledger.Expense, "other"},
+		{"Bonus & THR", ledger.Income, "thr"}, {"Other income", ledger.Income, "other_income"},
+	},
+}
+
 // Onboard menjalankan wizard. Aman dipanggil ulang (lihat kartu modul).
 func (p *Profile) Onboard(ctx context.Context, user uuid.UUID, o Onboarding) error {
 	o.Account.Name = strings.TrimSpace(o.Account.Name)
@@ -199,6 +222,11 @@ func (p *Profile) Onboard(ctx context.Context, user uuid.UUID, o Onboarding) err
 		return err
 	}
 
+	for _, c := range defaultCategories[o.Locale] {
+		if _, err := p.ledger.CreateCategory(ctx, user, c.name, c.kind, c.subtype); err != nil {
+			return fmt.Errorf("profile: kategori bawaan: %w", err)
+		}
+	}
 	if err := p.envelopesAndRule(ctx, user, salary, o, today); err != nil {
 		return err
 	}

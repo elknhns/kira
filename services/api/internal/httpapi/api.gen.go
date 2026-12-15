@@ -63,6 +63,24 @@ func (e CashflowNodeKind) Valid() bool {
 	}
 }
 
+// Defines values for CategoryKind.
+const (
+	CategoryKindExpense CategoryKind = "expense"
+	CategoryKindIncome  CategoryKind = "income"
+)
+
+// Valid indicates whether the value is a known member of the CategoryKind enum.
+func (e CategoryKind) Valid() bool {
+	switch e {
+	case CategoryKindExpense:
+		return true
+	case CategoryKindIncome:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Currency.
 const (
 	IDR Currency = "IDR"
@@ -354,6 +372,27 @@ func (e RuleRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for TransactionType.
+const (
+	TransactionTypeExpense  TransactionType = "expense"
+	TransactionTypeIncome   TransactionType = "income"
+	TransactionTypeTransfer TransactionType = "transfer"
+)
+
+// Valid indicates whether the value is a known member of the TransactionType enum.
+func (e TransactionType) Valid() bool {
+	switch e {
+	case TransactionTypeExpense:
+		return true
+	case TransactionTypeIncome:
+		return true
+	case TransactionTypeTransfer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Zone.
 const (
 	Danger Zone = "danger"
@@ -488,6 +527,25 @@ type CashflowNode struct {
 // CashflowNodeKind defines model for CashflowNode.Kind.
 type CashflowNodeKind string
 
+// Category defines model for Category.
+type Category struct {
+	Id   openapi_types.UUID `json:"id"`
+	Kind CategoryKind       `json:"kind"`
+
+	// LastEnvelopeId Amplop terakhir yang menanggung kategori ini.
+	LastEnvelopeId *openapi_types.UUID `json:"last_envelope_id,omitempty"`
+	Name           string              `json:"name"`
+	Subtype        string              `json:"subtype"`
+}
+
+// CategoryKind defines model for CategoryKind.
+type CategoryKind string
+
+// CategoryList defines model for CategoryList.
+type CategoryList struct {
+	Categories []Category `json:"categories"`
+}
+
 // CreditTerms defines model for CreditTerms.
 type CreditTerms struct {
 	// Available Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
@@ -615,6 +673,11 @@ type EntryPosting struct {
 	// NaturalAmount Perubahan saldo natural akun ini (utang bertambah = positif).
 	NaturalAmount Money  `json:"natural_amount"`
 	Subtype       string `json:"subtype"`
+}
+
+// EntryRef defines model for EntryRef.
+type EntryRef struct {
+	Id openapi_types.UUID `json:"id"`
 }
 
 // EnvelopeKind defines model for EnvelopeKind.
@@ -947,6 +1010,34 @@ type NewAccountSubtype string
 // NewAccountType defines model for NewAccount.Type.
 type NewAccountType string
 
+// NewCategory defines model for NewCategory.
+type NewCategory struct {
+	Kind CategoryKind `json:"kind"`
+	Name string       `json:"name"`
+}
+
+// NewTransaction defines model for NewTransaction.
+type NewTransaction struct {
+	// AccountId Akun sumber (pengeluaran/transfer) atau tujuan (pemasukan).
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Amount Positif, dalam mata uang account_id.
+	Amount Money `json:"amount"`
+
+	// CategoryId Wajib untuk pengeluaran & pemasukan.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+	Date       openapi_types.Date  `json:"date"`
+	EnvelopeId *openapi_types.UUID `json:"envelope_id,omitempty"`
+	Note       *string             `json:"note,omitempty"`
+
+	// ToAccountId Wajib untuk transfer.
+	ToAccountId *openapi_types.UUID `json:"to_account_id,omitempty"`
+
+	// ToAmount Nominal diterima di to_account_id bila mata uangnya berbeda (kurs tersirat).
+	ToAmount *Money          `json:"to_amount,omitempty"`
+	Type     TransactionType `json:"type"`
+}
+
 // NewsItem defines model for NewsItem.
 type NewsItem struct {
 	Id          int64     `json:"id"`
@@ -1200,6 +1291,9 @@ type SimulationBaseline struct {
 	MonthlyInstallments Money `json:"monthly_installments"`
 }
 
+// TransactionType defines model for TransactionType.
+type TransactionType string
+
 // Zone defines model for Zone.
 type Zone string
 
@@ -1211,9 +1305,21 @@ type ListAccountsParams struct {
 
 // ListEntriesParams defines parameters for ListEntries.
 type ListEntriesParams struct {
+	// AccountId Hanya jurnal yang menyentuh akun ini (kategori juga akun).
 	AccountId *openapi_types.UUID `form:"account_id,omitempty" json:"account_id,omitempty"`
-	Cursor    *string             `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// From Tanggal awal (inklusif)
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Tanggal akhir (inklusif)
+	To     *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+	Cursor *string             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// RecordTransactionParams defines parameters for RecordTransaction.
+type RecordTransactionParams struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
 // ListEnvelopesParams defines parameters for ListEnvelopes.
@@ -1250,6 +1356,12 @@ type TakeAiQuotaJSONRequestBody = AiClient
 
 // RecordAiUsageJSONRequestBody defines body for RecordAiUsage for application/json ContentType.
 type RecordAiUsageJSONRequestBody = AiUsage
+
+// CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
+type CreateCategoryJSONRequestBody = NewCategory
+
+// RecordTransactionJSONRequestBody defines body for RecordTransaction for application/json ContentType.
+type RecordTransactionJSONRequestBody = NewTransaction
 
 // SubmitFeedbackJSONRequestBody defines body for SubmitFeedback for application/json ContentType.
 type SubmitFeedbackJSONRequestBody = FeedbackIn

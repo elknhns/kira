@@ -15,6 +15,9 @@
 //     entri (dipakai aturan gajian modul budget), idempoten per key.
 //   - EnvelopeActivity: arus uang riil per amplop dalam rentang tanggal.
 //   - Entries: riwayat jurnal (cursor), opsional per akun.
+//   - Record: transaksi user (pengeluaran, pemasukan, transfer, tukar valas lewat ekuitas
+//     "Selisih kurs" per mata uang) → jurnal seimbang lewat Post. Categories/CreateCategory:
+//     kategori = akun income/expense, plus amplop terakhir per kategori untuk isian otomatis.
 //   - Reverse: jurnal balik untuk koreksi; cermin amplop ikut dibalik ke amplop asal.
 //   - BalancesAt: saldo akun aset & utang pada beberapa tanggal (seri kekayaan bersih).
 //   - Flows: total pendapatan & beban per akun dalam rentang tanggal (arus kas).

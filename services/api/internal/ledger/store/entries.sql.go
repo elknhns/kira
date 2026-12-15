@@ -68,41 +68,50 @@ func (q *Queries) BalancesAt(ctx context.Context, arg BalancesAtParams) ([]Balan
 }
 
 const entriesPage = `-- name: EntriesPage :many
-SELECT j.id, j.entry_date, j.description, j.kind, j.reverses_id, r.id AS reversed_by
+SELECT j.id, j.entry_date, j.created_at, j.description, j.kind, j.reverses_id, r.id AS reversed_by
   FROM ledger.journal_entries j
   LEFT JOIN ledger.journal_entries r ON r.reverses_id = j.id
  WHERE j.user_id = $1
    AND ($2::uuid IS NULL
         OR EXISTS (SELECT 1 FROM ledger.postings p WHERE p.entry_id = j.id AND p.account_id = $2::uuid))
-   AND ($3::date IS NULL
-        OR (j.entry_date, j.id) < ($3::date, $4::uuid))
- ORDER BY j.entry_date DESC, j.id DESC
- LIMIT $5
+   AND ($3::date IS NULL OR j.entry_date >= $3::date)
+   AND ($4::date IS NULL OR j.entry_date <= $4::date)
+   AND ($5::date IS NULL
+        OR (j.entry_date, j.created_at, j.id) < ($5::date, $6::timestamptz, $7::uuid))
+ ORDER BY j.entry_date DESC, j.created_at DESC, j.id DESC
+ LIMIT $8
 `
 
 type EntriesPageParams struct {
-	UserID     uuid.UUID
-	AccountID  uuid.NullUUID
-	BeforeDate *time.Time
-	BeforeID   uuid.NullUUID
-	Lim        int32
+	UserID        uuid.UUID
+	AccountID     uuid.NullUUID
+	FromDate      *time.Time
+	ToDate        *time.Time
+	BeforeDate    *time.Time
+	BeforeCreated *time.Time
+	BeforeID      uuid.NullUUID
+	Lim           int32
 }
 
 type EntriesPageRow struct {
 	ID          uuid.UUID
 	EntryDate   time.Time
+	CreatedAt   time.Time
 	Description string
 	Kind        LedgerEntryKind
 	ReversesID  uuid.NullUUID
 	ReversedBy  uuid.NullUUID
 }
 
-// Riwayat jurnal terbaru dulu, keyset pagination pada (entry_date, id).
+// Riwayat jurnal terbaru dulu (tanggal, lalu urutan dicatat), keyset pagination pada (entry_date, created_at, id).
 func (q *Queries) EntriesPage(ctx context.Context, arg EntriesPageParams) ([]EntriesPageRow, error) {
 	rows, err := q.db.Query(ctx, entriesPage,
 		arg.UserID,
 		arg.AccountID,
+		arg.FromDate,
+		arg.ToDate,
 		arg.BeforeDate,
+		arg.BeforeCreated,
 		arg.BeforeID,
 		arg.Lim,
 	)
@@ -116,6 +125,7 @@ func (q *Queries) EntriesPage(ctx context.Context, arg EntriesPageParams) ([]Ent
 		if err := rows.Scan(
 			&i.ID,
 			&i.EntryDate,
+			&i.CreatedAt,
 			&i.Description,
 			&i.Kind,
 			&i.ReversesID,
@@ -300,6 +310,45 @@ func (q *Queries) JournalEntryByKey(ctx context.Context, arg JournalEntryByKeyPa
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const lastEnvelopeByCategory = `-- name: LastEnvelopeByCategory :many
+SELECT DISTINCT ON (p.account_id) p.account_id AS category_id, ap.envelope_id
+  FROM ledger.postings p
+  JOIN ledger.journal_entries j ON j.id = p.entry_id AND j.kind = 'normal'
+  JOIN ledger.accounts a ON a.id = p.account_id AND a.type = 'expense'
+  JOIN ledger.allocation_entries ae ON ae.journal_entry_id = j.id AND ae.source = 'mirror'
+  JOIN ledger.allocation_postings ap ON ap.entry_id = ae.id AND ap.amount < 0
+  JOIN ledger.envelopes e ON e.id = ap.envelope_id AND e.kind IN ('spending', 'goal') AND e.archived_at IS NULL
+ WHERE j.user_id = $1
+ ORDER BY p.account_id, j.entry_date DESC, j.created_at DESC
+`
+
+type LastEnvelopeByCategoryRow struct {
+	CategoryID uuid.UUID
+	EnvelopeID uuid.UUID
+}
+
+// Amplop terakhir yang dipakai per kategori pengeluaran (cermin uang keluar ke amplop non-sistem),
+// untuk mengisi otomatis pilihan amplop di form transaksi.
+func (q *Queries) LastEnvelopeByCategory(ctx context.Context, userID uuid.UUID) ([]LastEnvelopeByCategoryRow, error) {
+	rows, err := q.db.Query(ctx, lastEnvelopeByCategory, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastEnvelopeByCategoryRow
+	for rows.Next() {
+		var i LastEnvelopeByCategoryRow
+		if err := rows.Scan(&i.CategoryID, &i.EnvelopeID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const mirrorEnvelope = `-- name: MirrorEnvelope :one
