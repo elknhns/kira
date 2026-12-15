@@ -442,11 +442,14 @@ type MarketVLatestRate struct {
 }
 
 type ProfileUserSetting struct {
-	UserID       uuid.UUID
-	Locale       string
-	BaseCurrency string
-	AiConsentAt  *time.Time
-	IsDemo       bool
+	UserID         uuid.UUID
+	Locale         string
+	BaseCurrency   string
+	AiConsentAt    *time.Time
+	IsDemo         bool
+	PaydayDay      *int16
+	ExpectedIncome decimal.NullDecimal
+	OnboardedAt    *time.Time
 }
 
 type SimScenario struct {

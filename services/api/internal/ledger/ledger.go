@@ -22,6 +22,7 @@ var (
 	ErrAccountClosed    = errors.New("ledger: akun sudah diarsipkan")
 	ErrNotFound         = errors.New("ledger: akun atau amplop tidak ditemukan")
 	ErrInvalidEntry     = errors.New("ledger: jurnal tidak valid")
+	ErrAccountNotEmpty  = errors.New("ledger: saldo akun belum nol")
 )
 
 type AccountType string
@@ -99,6 +100,86 @@ type Envelope struct {
 type Ledger struct{ db *pgxpool.Pool }
 
 func New(db *pgxpool.Pool) *Ledger { return &Ledger{db: db} }
+
+// OpenAccount membuat akun aset/utang beserta jurnal pembuka (lawan: akun ekuitas "Saldo awal"
+// per mata uang, dibuat bila belum ada). balance = saldo natural (aset dimiliki, utang terutang), ≥ 0.
+func (l *Ledger) OpenAccount(ctx context.Context, user uuid.UUID, a NewAccount, balance decimal.Decimal, date time.Time) (uuid.UUID, error) {
+	if a.Type != Asset && a.Type != Liability {
+		return uuid.Nil, fmt.Errorf("%w: hanya akun aset atau utang", ErrInvalidEntry)
+	}
+	if balance.IsNegative() {
+		return uuid.Nil, fmt.Errorf("%w: saldo awal tidak boleh negatif", ErrInvalidEntry)
+	}
+	id, err := l.CreateAccount(ctx, user, a)
+	if err != nil || balance.IsZero() {
+		return id, err
+	}
+	return id, l.PostOpening(ctx, user, id, a.Type, a.Currency, balance, date)
+}
+
+// PostOpening mencatat saldo awal satu akun (idempoten per akun).
+func (l *Ledger) PostOpening(ctx context.Context, user, account uuid.UUID, typ AccountType, currency string, balance decimal.Decimal, date time.Time) error {
+	equity, err := l.openingEquity(ctx, user, currency)
+	if err != nil {
+		return err
+	}
+	amt := balance
+	if typ == Liability {
+		amt = amt.Neg() // utang = kredit
+	}
+	_, err = l.Post(ctx, user, NewEntry{
+		Date: date, Description: "Saldo awal", Kind: KindOpening, IdempotencyKey: "opening:" + account.String(),
+		Postings: []Posting{{AccountID: account, Amount: amt}, {AccountID: equity, Amount: amt.Neg()}},
+	})
+	return err
+}
+
+func (l *Ledger) openingEquity(ctx context.Context, user uuid.UUID, currency string) (uuid.UUID, error) {
+	accs, err := l.Accounts(ctx, user, Equity)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	for _, a := range accs {
+		if a.Subtype == "opening" && a.Currency == currency {
+			return a.ID, nil
+		}
+	}
+	name := "Saldo awal"
+	if currency != "IDR" {
+		name += " " + currency
+	}
+	return l.CreateAccount(ctx, user, NewAccount{Name: name, Type: Equity, Subtype: "opening", Currency: currency})
+}
+
+// RenameAccount mengganti nama akun aktif milik user. ErrNotFound bila bukan miliknya atau sudah diarsipkan.
+func (l *Ledger) RenameAccount(ctx context.Context, user, id uuid.UUID, name string) error {
+	n, err := store.New(l.db).RenameAccount(ctx, store.RenameAccountParams{ID: id, UserID: user, Name: name})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ArchiveAccount menyembunyikan akun bersaldo nol. Riwayat jurnalnya tetap (append-only);
+// akun arsip tidak bisa diposting lagi (ErrAccountClosed). ErrAccountNotEmpty bila saldo ≠ 0.
+func (l *Ledger) ArchiveAccount(ctx context.Context, user, id uuid.UUID) error {
+	q := store.New(l.db)
+	n, err := q.ArchiveAccount(ctx, store.ArchiveAccountParams{ID: id, UserID: user})
+	if err != nil || n == 1 {
+		return err
+	}
+	owned, err := q.AccountOwnedActive(ctx, store.AccountOwnedActiveParams{ID: id, UserID: user})
+	if err != nil {
+		return err
+	}
+	if owned {
+		return ErrAccountNotEmpty
+	}
+	return ErrNotFound
+}
 
 // CreateAccount membuat akun. Akun on-budget pertama juga menyiapkan amplop sistem (pool & Belum dialokasikan).
 func (l *Ledger) CreateAccount(ctx context.Context, user uuid.UUID, a NewAccount) (uuid.UUID, error) {

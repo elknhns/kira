@@ -45,16 +45,29 @@ func newFixture(t *testing.T) *fixture {
 	t.Cleanup(a.DB.Close)
 	h := httpapi.Router(httpapi.Deps{
 		DB: a.DB, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, Goals: a.Goals, Sim: a.Sim,
-		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback,
+		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Profile: a.Profile,
 		Auth: tokenIsUser{}, DemoUserID: demo,
 	})
 	return &fixture{h: h, demo: demo}
+}
+
+func (f *fixture) doBody(t *testing.T, method, path, token, body string) (int, string) {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	f.h.ServeHTTP(rec, req)
+	out, _ := io.ReadAll(rec.Body)
+	return rec.Code, string(out)
 }
 
 func (f *fixture) do(t *testing.T, method, path, token string) (int, string) {
 	t.Helper()
 	body := "{}"
 	switch {
+	case method == http.MethodPatch:
+		body = `{"name":"Diganti"}`
 	case strings.HasSuffix(path, "/preview"):
 		body = `{"income":"1000000","date":"2026-12-01"}`
 	case strings.HasSuffix(path, "/run"):
@@ -132,8 +145,11 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 		{http.MethodGet, "/v1/reports/cashflow"},
 		{http.MethodGet, "/v1/envelopes"},
 		{http.MethodGet, "/v1/rules"},
+		{http.MethodGet, "/v1/me"},
 		{http.MethodPost, "/v1/rules/" + rule.String() + "/preview"},
 		{http.MethodPost, "/v1/rules/" + rule.String() + "/run"},
+		{http.MethodPatch, "/v1/accounts/" + account.String()},
+		{http.MethodPost, "/v1/accounts/" + account.String() + "/archive"},
 	}
 	for _, c := range cases {
 		code, body := f.do(t, c.method, c.path, userB.String())
@@ -152,10 +168,14 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 			t.Errorf("B %s %s = %d, mau 404", c.method, c.path, code)
 		}
 	}
-	for _, c := range cases[12:] {
+	for _, c := range cases[13:] {
 		if code, _ := f.do(t, c.method, c.path, userB.String()); code != http.StatusNotFound {
 			t.Errorf("B %s %s = %d, mau 404", c.method, c.path, code)
 		}
+	}
+	// Dan memang tidak ada yang berubah pada akun A.
+	if _, body := f.do(t, http.MethodGet, "/v1/accounts/"+account.String(), userA.String()); !strings.Contains(body, "Rahasia A") {
+		t.Errorf("akun A berubah setelah B mencoba rename/arsip: %s", body)
 	}
 }
 
@@ -174,13 +194,26 @@ func TestV1RequiresToken(t *testing.T) {
 	}
 }
 
-func TestDemoUserCannotRunRules(t *testing.T) {
+func TestDemoUserIsReadOnly(t *testing.T) {
 	f := newFixture(t)
-	_, rule, _ := ownedData(t, f, f.demo)
-	if code, body := f.do(t, http.MethodPost, "/v1/rules/"+rule.String()+"/preview", f.demo.String()); code != http.StatusOK {
+	account, rule, _ := ownedData(t, f, f.demo)
+	demo := f.demo.String()
+	if code, body := f.do(t, http.MethodPost, "/v1/rules/"+rule.String()+"/preview", demo); code != http.StatusOK {
 		t.Errorf("demo preview = %d, mau 200 (dry-run boleh): %s", code, body)
 	}
-	if code, body := f.do(t, http.MethodPost, "/v1/rules/"+rule.String()+"/run", f.demo.String()); code != http.StatusForbidden {
-		t.Errorf("demo run = %d, mau 403: %s", code, body)
+	if code, body := f.do(t, http.MethodGet, "/v1/me", demo); code != http.StatusOK || !strings.Contains(body, `"onboarded":true`) {
+		t.Errorf("demo /v1/me = %d, mau 200 onboarded (tidak dilempar ke wizard): %s", code, body)
+	}
+	writes := []struct{ method, path, body string }{
+		{http.MethodPost, "/v1/rules/" + rule.String() + "/run", `{"trigger_ref":"` + uuid.NewString() + `"}`},
+		{http.MethodPost, "/v1/accounts", `{"name":"X","type":"asset","subtype":"bank","currency":"IDR","opening_balance":"0","on_budget":false}`},
+		{http.MethodPatch, "/v1/accounts/" + account.String(), `{"name":"X"}`},
+		{http.MethodPost, "/v1/accounts/" + account.String() + "/archive", `{}`},
+		{http.MethodPost, "/v1/onboarding", `{}`},
+	}
+	for _, c := range writes {
+		if code, body := f.doBody(t, c.method, c.path, demo, c.body); code != http.StatusForbidden {
+			t.Errorf("demo %s %s = %d, mau 403: %s", c.method, c.path, code, body)
+		}
 	}
 }

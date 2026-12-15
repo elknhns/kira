@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import type { Account, Debts, NetWorth } from "@kira/api-client";
 import { Link } from "@/i18n/navigation";
 import { api, unwrap } from "@/lib/api/server";
+import { getSession } from "@/lib/auth/session";
 import { formatMoney, formatMoneyCompact, formatPercent, type AppLocale, type Currency } from "@/lib/money";
 import { formatDate, nextDayOfMonth } from "@/lib/format/date";
 import { Card, ErrorNote, PageTitle, SectionTitle } from "@/components/ui/Card";
@@ -9,18 +10,20 @@ import { Meter } from "@/components/ui/Meter";
 import { ChevronRightIcon } from "@/components/icons";
 import { InstallmentRow } from "./InstallmentRow";
 import { RatioCard } from "./RatioCard";
+import { AddAccount } from "./AddAccount";
 
 export type AccountsTab = "assets" | "debts";
 
 /** Halaman Akun & Utang (TD §11): tab Aset/Utang, rasio cicilan, limit, cicilan. */
 export async function AccountsView({ locale, tab }: { locale: AppLocale; tab: AccountsTab }) {
   const t = await getTranslations("Accounts");
-  let accounts: Account[], nw: NetWorth, debts: Debts;
+  let accounts: Account[], nw: NetWorth, debts: Debts, canEdit: boolean;
   try {
-    [{ accounts }, nw, debts] = await Promise.all([
+    [{ accounts }, nw, debts, canEdit] = await Promise.all([
       unwrap(api().GET("/v1/accounts", { params: { query: { type: "asset" } } })),
       unwrap(api().GET("/v1/reports/net-worth", { params: { query: { months: 1 } } })),
       unwrap(api().GET("/v1/debts")),
+      getSession().then(Boolean), // demo (tanpa sesi) hanya-baca: tanpa tombol ubah
     ]);
   } catch {
     return <ErrorNote>{t("loadError")}</ErrorNote>;
@@ -42,6 +45,7 @@ export async function AccountsView({ locale, tab }: { locale: AppLocale; tab: Ac
         ))}
       </nav>
       {tab === "assets" ? <AssetList accounts={accounts} locale={locale} /> : <DebtList debts={debts} locale={locale} />}
+      {canEdit && <AddAccount key={tab} defaultKind={tab === "assets" ? "asset" : "liability"} />}
     </>
   );
 }
@@ -50,6 +54,7 @@ async function AssetList({ accounts, locale }: { accounts: Account[]; locale: Ap
   const t = await getTranslations("Accounts");
   const ts = await getTranslations("Subtype");
   const subtype = (s: string) => (ts.has(s) ? ts(s) : ts("other"));
+  if (accounts.length === 0) return <Card><p className="text-sm text-muted">{t("emptyAssets")}</p></Card>;
   return (
     <>
       <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface">
@@ -80,6 +85,7 @@ async function DebtList({ debts, locale }: { debts: Debts; locale: AppLocale }) 
   const ts = await getTranslations("Subtype");
   const money = (a: string) => formatMoney(a, "IDR", locale);
   const today = new Date().toISOString().slice(0, 10);
+  if (debts.accounts.length === 0) return <Card><p className="text-sm text-muted">{td("empty")}</p></Card>;
   return (
     <>
       <RatioCard debts={debts} locale={locale} />

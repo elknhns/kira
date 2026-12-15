@@ -48,7 +48,7 @@
     "askKira": "Tanya Kira"
   },
   "Home": {
-    "greeting": "Selamat pagi,",
+    "greeting": "Halo,",
     "name": "Raka",
     "netWorth": "Kekayaan bersih",
     "assets": "Aset",
@@ -72,7 +72,37 @@
     "back": "Kembali ke daftar akun",
     "balance": "Saldo",
     "notFound": "Akun ini tidak ditemukan.",
-    "loadError": "Data akun belum bisa dimuat. Coba muat ulang sebentar lagi."
+    "loadError": "Data akun belum bisa dimuat. Coba muat ulang sebentar lagi.",
+    "emptyAssets": "Belum ada akun aset. Tambahkan rekening, e-wallet, atau tunai di bawah.",
+    "add": {
+      "open": "+ Tambah akun",
+      "title": "Tambah akun",
+      "name": "Nama akun",
+      "kind": "Jenis",
+      "assets": "Aset",
+      "debts": "Utang",
+      "currency": "Mata uang",
+      "balance": "Saldo saat ini",
+      "owed": "Utang saat ini",
+      "onBudget": "Dipakai untuk belanja harian (on-budget)",
+      "onBudgetHelp": "Saldonya masuk ke amplop \"Belum dialokasikan\".",
+      "cancel": "Batal",
+      "submit": "Simpan akun",
+      "saving": "Menyimpan…",
+      "errorName": "Isi nama akun dulu.",
+      "errorInvalid": "Isian belum valid. Periksa nama, jenis, dan saldo.",
+      "errorDemo": "Akun demo hanya-baca. Masuk untuk mengelola akunmu sendiri.",
+      "errorGeneric": "Gagal menyimpan. Coba lagi sebentar lagi."
+    },
+    "manage": {
+      "title": "Kelola akun",
+      "save": "Simpan",
+      "renamed": "Nama akun disimpan.",
+      "archive": "Arsipkan akun",
+      "archiveConfirm": "Ya, arsipkan",
+      "archiveHelp": "Akun diarsipkan hilang dari daftar; riwayat transaksinya tetap tersimpan.",
+      "notEmpty": "Saldo harus nol sebelum akun diarsipkan. Pindahkan atau lunasi saldonya dulu."
+    }
   },
   "Credit": {
     "currentBill": "Tagihan berjalan",
@@ -106,7 +136,8 @@
     "overText": "Sudah {over}/bulan di atas batas 30% yang umum dipakai bank untuk KPR.",
     "noIncome": "Rasio cicilan muncul setelah ada data gaji 3 bulan.",
     "ratioMeter": "Rasio cicilan {pct}, zona {zone}",
-    "installmentsTitle": "Cicilan aktif"
+    "installmentsTitle": "Cicilan aktif",
+    "empty": "Belum ada utang tercatat. Kartu kredit, paylater, atau KTA bisa ditambahkan di bawah."
   },
   "Entries": {
     "history": "Riwayat",
@@ -151,7 +182,8 @@
     "credit_card": "Kartu kredit",
     "paylater": "Paylater",
     "kta": "KTA",
-    "other": "Lainnya"
+    "other": "Lainnya",
+    "cash": "Tunai"
   },
   "Simulate": {
     "title": "Simulasi",
@@ -534,5 +566,61 @@
     "passkeyAdding": "Menunggu perangkat…",
     "passkeyAdded": "Passkey ditambahkan. Lain kali masuk tanpa kata sandi.",
     "passkeyFailed": "Passkey tidak ditambahkan. Coba lagi."
+  },
+  "Onboarding": {
+    "metaTitle": "Mulai pakai Kira",
+    "welcome": "Halo, {name}! Empat langkah singkat dan Beranda langsung berisi angkamu sendiri.",
+    "progress": "Langkah {step} dari {total}",
+    "stepLanguage": "Bahasa & mata uang",
+    "stepAccount": "Tambah akun pertama",
+    "stepPayday": "Kapan gajian?",
+    "stepEnvelopes": "Siapkan amplop",
+    "language": "Bahasa",
+    "currency": "Mata uang dasar: Rupiah (IDR)",
+    "currencyNote": "Akun USD bisa ditambahkan nanti dari halaman Akun; nilainya dikonversi pakai kurs ECB.",
+    "accountName": "Nama akun",
+    "accountNamePlaceholder": "mis. BCA Tahapan",
+    "accountType": "Jenis",
+    "subtype": {
+      "bank": "Rekening bank",
+      "ewallet": "E-wallet"
+    },
+    "moreAccountsLater": "Kartu kredit, paylater, dan akun lain bisa ditambahkan nanti dari halaman Akun.",
+    "balance": "Saldo saat ini",
+    "onBudget": "Dipakai untuk belanja harian (on-budget)",
+    "onBudgetHelp": "Saldonya dibagi ke amplop. Matikan untuk tabungan yang tidak disentuh.",
+    "income": "Gaji bersih per bulan",
+    "payday": "Tanggal gajian",
+    "paydayOption": "Tanggal {day}",
+    "paydayAccount": "Gaji dicatat masuk ke {account}. Tiap gajian, Kira membagi gaji ke amplop lewat aturan \"Gajian\".",
+    "envelopesHelp": "Pilih amplop yang cocok, ubah nominalnya kapan saja. Amplop persen diisi dari setiap gaji.",
+    "envelopesLater": "Amplop lain bisa dibuat nanti dari halaman Budget.",
+    "envelopesOffBudget": "Akun pertamamu tidak on-budget, jadi amplop belum dibuat. Kamu tetap bisa menyiapkannya nanti setelah menambah rekening harian.",
+    "preset": {
+      "food": "Makan",
+      "rent": "Kos / sewa",
+      "transport": "Transportasi",
+      "emergency": "Dana darurat",
+      "house": "DP rumah",
+      "zakat": "Zakat"
+    },
+    "kindSpending": "Pengeluaran bulanan",
+    "kindGoal": "Tujuan tabungan",
+    "amountFor": "Nominal untuk {name}",
+    "perMonth": "/bln",
+    "pctOfIncome": "% gaji",
+    "back": "Kembali",
+    "next": "Lanjut",
+    "finish": "Masuk ke Beranda",
+    "saving": "Menyimpan…",
+    "footer": "Wajib sekali saja. Transaksi lama bisa diimpor nanti dari Beranda.",
+    "error": {
+      "accountName": "Isi nama akun dulu.",
+      "income": "Isi gaji bersih per bulan.",
+      "envelopeAmount": "Setiap amplop yang dipilih perlu nominal lebih dari nol (persen maksimal 2 desimal).",
+      "pctTotal": "Total amplop persen tidak boleh lebih dari 100% gaji.",
+      "invalid": "Ada isian yang belum valid. Periksa lagi langkah-langkahnya.",
+      "generic": "Gagal menyimpan. Coba lagi sebentar lagi."
+    }
   }
 }

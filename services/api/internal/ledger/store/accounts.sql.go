@@ -38,6 +38,22 @@ func (q *Queries) AccountForPosting(ctx context.Context, id uuid.UUID) (AccountF
 	return i, err
 }
 
+const accountOwnedActive = `-- name: AccountOwnedActive :one
+SELECT EXISTS (SELECT 1 FROM ledger.accounts WHERE id = $1 AND user_id = $2 AND archived_at IS NULL)
+`
+
+type AccountOwnedActiveParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) AccountOwnedActive(ctx context.Context, arg AccountOwnedActiveParams) (bool, error) {
+	row := q.db.QueryRow(ctx, accountOwnedActive, arg.ID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const accountsWithBalance = `-- name: AccountsWithBalance :many
 SELECT a.id, a.name, a.type, a.subtype, a.currency, a.on_budget, a.created_at,
        coalesce(sum(p.amount), 0)::numeric(19,4) AS balance
@@ -88,6 +104,26 @@ func (q *Queries) AccountsWithBalance(ctx context.Context, userID uuid.UUID) ([]
 	return items, nil
 }
 
+const archiveAccount = `-- name: ArchiveAccount :execrows
+UPDATE ledger.accounts a SET archived_at = now()
+ WHERE a.id = $1 AND a.user_id = $2 AND a.archived_at IS NULL
+   AND (SELECT coalesce(sum(p.amount), 0) FROM ledger.postings p WHERE p.account_id = a.id) = 0
+`
+
+type ArchiveAccountParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Hanya akun bersaldo nol: saldo yang "hilang" dari daftar akan merusak Σ amplop = Σ on-budget.
+func (q *Queries) ArchiveAccount(ctx context.Context, arg ArchiveAccountParams) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveAccount, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createAccount = `-- name: CreateAccount :one
 INSERT INTO ledger.accounts (user_id, name, type, subtype, currency, on_budget)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -120,4 +156,23 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (C
 	var i CreateAccountRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
 	return i, err
+}
+
+const renameAccount = `-- name: RenameAccount :execrows
+UPDATE ledger.accounts SET name = $1
+ WHERE id = $2 AND user_id = $3 AND archived_at IS NULL
+`
+
+type RenameAccountParams struct {
+	Name   string
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) RenameAccount(ctx context.Context, arg RenameAccountParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renameAccount, arg.Name, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

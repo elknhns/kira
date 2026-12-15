@@ -35,6 +35,7 @@ import (
 	"kira/services/api/internal/goals"
 	"kira/services/api/internal/ledger"
 	"kira/services/api/internal/market"
+	"kira/services/api/internal/profile"
 	"kira/services/api/internal/reports"
 	"kira/services/api/internal/sim"
 )
@@ -50,6 +51,7 @@ type Deps struct {
 	Market     *market.Market
 	Quota      *aiquota.Quota
 	Feedback   *feedback.Feedback
+	Profile    *profile.Profile
 	Auth       Authenticator
 	DemoUserID uuid.UUID
 	JobsSecret string // kosong = endpoint /internal/jobs mati
@@ -77,8 +79,13 @@ func Router(d Deps) http.Handler {
 	r.Get("/healthz", s.healthz)
 	r.Route("/v1", func(r chi.Router) {
 		r.Use(s.authenticate)
+		r.Get("/me", s.getMe)
+		r.Post("/onboarding", s.completeOnboarding)
 		r.Get("/accounts", s.listAccounts)
+		r.Post("/accounts", s.createAccount)
 		r.Get("/accounts/{id}", s.getAccount)
+		r.Patch("/accounts/{id}", s.renameAccount)
+		r.Post("/accounts/{id}/archive", s.archiveAccount)
 		r.Get("/entries", s.listEntries)
 		r.Get("/debts", s.getDebts)
 		r.Get("/goals", s.listGoals)
@@ -230,6 +237,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusUnprocessableEntity, "CURRENCY_MISMATCH", "Mata uang tidak cocok", "")
 	case errors.Is(err, ledger.ErrNotFound), errors.Is(err, errNotFound):
 		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan", "")
+	case errors.Is(err, ledger.ErrAccountNotEmpty):
+		writeProblem(w, http.StatusConflict, "ACCOUNT_NOT_EMPTY", "Saldo akun belum nol", "Pindahkan atau habiskan saldonya dulu, lalu arsipkan.")
+	case errors.Is(err, ledger.ErrAccountClosed):
+		writeProblem(w, http.StatusConflict, "ACCOUNT_ARCHIVED", "Akun sudah diarsipkan", "")
 	case errors.Is(err, ledger.ErrAlreadyReversed):
 		writeProblem(w, http.StatusConflict, "ALREADY_REVERSED", "Jurnal sudah dikoreksi", "")
 	case errors.Is(err, errDemoReadOnly):
@@ -237,7 +248,8 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, budget.ErrTriggerNotFound):
 		writeProblem(w, http.StatusNotFound, "TRIGGER_NOT_FOUND", "Jurnal gaji tidak ditemukan", "")
 	case errors.Is(err, ledger.ErrInvalidEntry), errors.Is(err, credit.ErrInvalidTerms), errors.Is(err, goals.ErrGoalInvalid), errors.Is(err, budget.ErrInvalidRule), errors.Is(err, errBadParam),
-		errors.Is(err, engine.ErrInvalidInput), errors.Is(err, aiquota.ErrInvalidUsage), errors.Is(err, feedback.ErrInvalid):
+		errors.Is(err, engine.ErrInvalidInput), errors.Is(err, aiquota.ErrInvalidUsage), errors.Is(err, feedback.ErrInvalid),
+		errors.Is(err, profile.ErrInvalid):
 		writeProblem(w, http.StatusBadRequest, "INVALID_REQUEST", "Permintaan tidak valid", err.Error())
 	case errors.Is(err, feedback.ErrDailyLimit):
 		writeProblem(w, http.StatusTooManyRequests, "FEEDBACK_DAILY_LIMIT", "Batas feedback hari ini tercapai", "")

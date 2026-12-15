@@ -16,6 +16,7 @@ import (
 
 	"kira/services/api/internal/budget"
 	"kira/services/api/internal/ledger"
+	"kira/services/api/internal/profile"
 )
 
 // errDemoReadOnly: akun demo boleh membaca, dry-run, dan simulasi, tapi tidak menulis.
@@ -167,6 +168,13 @@ func (s *server) previewRule(w http.ResponseWriter, r *http.Request) {
 		date = &req.Date.Time
 	}
 	pv, err := s.Budget.Preview(r.Context(), user, id, income, date)
+	if errors.Is(err, budget.ErrInvalidRule) && income == nil && date == nil && pv.LastIncomeDate == nil {
+		// User baru belum punya jurnal gaji: pakai gaji & tanggal gajian dari wizard onboarding.
+		if st, serr := s.Profile.Settings(r.Context(), user); serr == nil && st.ExpectedIncome != nil && st.PaydayDay != nil {
+			payday := profile.NextPayday(*st.PaydayDay, s.today())
+			pv, err = s.Budget.Preview(r.Context(), user, id, st.ExpectedIncome, &payday)
+		}
+	}
 	if err != nil {
 		writeError(w, r, err)
 		return

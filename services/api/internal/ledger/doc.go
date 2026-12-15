@@ -4,6 +4,10 @@
 //
 // Antarmuka publik:
 //   - CreateAccount, Accounts: daftar akun beserta saldonya.
+//   - OpenAccount / PostOpening: akun aset/utang + jurnal pembuka lawan ekuitas "Saldo awal"
+//     per mata uang (idempoten per akun).
+//   - RenameAccount, ArchiveAccount: ubah nama; arsip hanya untuk saldo nol (ErrAccountNotEmpty),
+//     riwayat tetap ada dan akun arsip tidak bisa diposting lagi.
 //   - Post: catat satu jurnal. Kalau jurnal menyentuh akun on-budget, cerminnya
 //     di buku amplop ikut ditulis dalam transaksi yang sama.
 //   - CreateEnvelope, Envelopes, Move: amplop dan perpindahan dana antar amplop.

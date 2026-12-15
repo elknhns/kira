@@ -7,6 +7,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
   - `ledger`: satu-satunya penulis buku jurnal & buku amplop.
   - `budget`: budget bulanan, aturan gajian (dry-run `Preview` = `Run` lewat `MakePlan`). Tidak menulis uang sendiri; memanggil `ledger`.
   - `market`: kurs ECB, BI-Rate, berita RSS. `credit`: limit & cicilan. `reports`: ringkasan baca-saja.
+  - `profile`: pengaturan user + onboarding (`POST /v1/onboarding` sekali di akhir wizard, aman diulang: get-or-create per nama). Memanggil `ledger` & `budget`.
   - `aiquota`: kuota pesan & budget asisten AI (per klien hash-IP, per hari, per bulan).
   - `feedback`: masukan pengunjung (tanpa data pribadi, batas harian per hash-IP). `task feedback` untuk membacanya.
   - `auth`: verifikasi JWT dari Better Auth (kunci publik lewat view `auth.v_jwks`). Tabel `auth.*` lain milik Next.js.
@@ -17,6 +18,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - `packages/api-client`: client TS hasil generate.
 - `apps/web`: Next.js (App Router) + next-intl (`/id`, `/en`).
   - Login: Better Auth di `lib/auth` (route `app/api/auth`, halaman `/login`). `api()` menyisipkan JWT (sesi user, atau user demo bila tanpa sesi).
+  - Onboarding: `features/onboarding` (wizard `/onboarding`); `OnboardingGate` di layout `(app)` mengarahkan user bersesi yang belum onboarding. Tulis-baca akun (tambah/ganti nama/arsip) hanya tampil untuk user bersesi; demo hanya-baca di Go.
   - `features/kira`: asisten AI (route `app/api/chat`). Semua angka dari tool; LLM tidak menghitung (ADR 0005). Eval di `features/kira/evals` (`task eval`, hasil `docs/evals.md`).
 
 ## Perintah

@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import type { AccountDetail, EntryPage } from "@kira/api-client";
 import { Link } from "@/i18n/navigation";
 import { api, ApiError, unwrap } from "@/lib/api/server";
+import { getSession } from "@/lib/auth/session";
 import { formatMoney, formatPercent, formatRate, type AppLocale, type Currency } from "@/lib/money";
 import { formatDate, nextDayOfMonth } from "@/lib/format/date";
 import { Card, ErrorNote, PageTitle } from "@/components/ui/Card";
@@ -9,17 +10,19 @@ import { Meter } from "@/components/ui/Meter";
 import { ChevronLeftIcon } from "@/components/icons";
 import { EntryList } from "./EntryList";
 import { InstallmentRow } from "./InstallmentRow";
+import { AccountActions } from "./AccountActions";
 
 /** Detail akun (TD §11): kartu kredit → tagihan, limit, tanggal & cicilan; akun lain → saldo. Lalu riwayat. */
 export async function AccountDetailView({ id, cursor, locale }: { id: string; cursor?: string; locale: AppLocale }) {
   const t = await getTranslations("Accounts");
   const tc = await getTranslations("Credit");
   const ts = await getTranslations("Subtype");
-  let detail: AccountDetail, page: EntryPage;
+  let detail: AccountDetail, page: EntryPage, canEdit: boolean;
   try {
-    [detail, page] = await Promise.all([
+    [detail, page, canEdit] = await Promise.all([
       unwrap(api().GET("/v1/accounts/{id}", { params: { path: { id } } })),
       unwrap(api().GET("/v1/entries", { params: { query: { account_id: id, cursor, limit: 25 } } })),
+      getSession().then(Boolean),
     ]);
   } catch (err) {
     const missing = err instanceof ApiError && (err.status === 404 || err.status === 400);
@@ -91,6 +94,8 @@ export async function AccountDetailView({ id, cursor, locale }: { id: string; cu
       )}
 
       <EntryList entries={page.entries} accountId={a.id} locale={locale} nextCursor={page.next_cursor} isFirstPage={!cursor} />
+
+      {canEdit && <AccountActions key={a.name} id={a.id} name={a.name} isZero={/^-?0(\.0+)?$/.test(a.balance)} />}
     </>
   );
 }

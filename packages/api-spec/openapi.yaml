@@ -40,6 +40,24 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AccountList" }
         default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createAccount
+      summary: Buka akun aset/utang baru beserta saldo awalnya
+      description: >-
+        Saldo awal dicatat sebagai jurnal pembuka (kind opening) lawan akun ekuitas "Saldo awal".
+        Akun demo read-only: 403 DEMO_READ_ONLY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewAccount" }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/accounts/{id}:
     get:
       operationId: getAccount
@@ -52,6 +70,56 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AccountDetail" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: renameAccount
+      summary: Ganti nama akun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccountPatch" }
+      responses:
+        "204": { description: Tersimpan }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/accounts/{id}/archive:
+    post:
+      operationId: archiveAccount
+      summary: Arsipkan akun (hanya bila saldonya nol; 409 ACCOUNT_NOT_EMPTY bila belum)
+      description: Riwayat jurnalnya tetap ada; akun hilang dari daftar dan tidak bisa diposting lagi.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Diarsipkan }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: Pengaturan user dan status onboarding
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/onboarding:
+    post:
+      operationId: completeOnboarding
+      summary: Simpan hasil wizard awal sekaligus (idempoten, aman diulang)
+      description: >-
+        Membuat akun pertama + saldo awal, akun gaji, amplop, budget 12 bulan, dan aturan "Gajian",
+        lalu menandai user sudah onboarding. Dipanggil ulang tidak menggandakan apa pun.
+        Akun demo read-only: 403 DEMO_READ_ONLY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OnboardingRequest" }
+      responses:
+        "204": { description: Tersimpan }
         default: { $ref: "#/components/responses/Problem" }
   /v1/entries:
     get:
@@ -387,6 +455,64 @@ components:
         on_budget: { type: boolean }
         balance: { $ref: "#/components/schemas/Money" }
         credit: { $ref: "#/components/schemas/CreditTerms" }
+    NewAccount:
+      type: object
+      required: [name, type, subtype, currency, opening_balance, on_budget]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        type: { type: string, enum: [asset, liability] }
+        subtype:
+          type: string
+          enum: [bank, ewallet, cash, money_market_fund, gold, credit_card, paylater, kta]
+          description: bank/ewallet/cash/money_market_fund/gold untuk aset; credit_card/paylater/kta untuk utang.
+        currency: { $ref: "#/components/schemas/Currency" }
+        opening_balance:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Saldo natural saat ini (aset dimiliki, utang terutang), ≥ 0.
+        on_budget: { type: boolean, description: Hanya untuk aset IDR. }
+    AccountPatch:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+    Me:
+      type: object
+      required: [onboarded, locale]
+      properties:
+        onboarded: { type: boolean }
+        locale: { type: string, enum: [id, en] }
+        payday_day: { type: integer, minimum: 1, maximum: 31 }
+        expected_income: { $ref: "#/components/schemas/Money" }
+    OnboardingRequest:
+      type: object
+      required: [locale, account, payday_day, income, envelopes]
+      properties:
+        locale: { type: string, enum: [id, en] }
+        account:
+          type: object
+          required: [name, subtype, balance, on_budget]
+          properties:
+            name: { type: string, minLength: 1, maxLength: 60 }
+            subtype: { type: string, enum: [bank, ewallet] }
+            balance: { $ref: "#/components/schemas/Money" }
+            on_budget: { type: boolean }
+        payday_day: { type: integer, minimum: 1, maximum: 31 }
+        income:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: Gaji bersih per bulan.
+        envelopes:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/OnboardingEnvelope" }
+    OnboardingEnvelope:
+      type: object
+      required: [name, kind]
+      description: Isi tepat satu dari monthly_budget (budget bulanan) atau pct (persen dari gaji).
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        kind: { $ref: "#/components/schemas/EnvelopeKind" }
+        monthly_budget: { $ref: "#/components/schemas/Money" }
+        pct: { type: string, description: 'Persen dari gaji, (0, 100], mis. "20".' }
     AccountList:
       type: object
       required: [accounts]

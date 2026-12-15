@@ -128,16 +128,16 @@ func (e EnvelopeKind) Valid() bool {
 
 // Defines values for FeedbackInLocale.
 const (
-	En FeedbackInLocale = "en"
-	Id FeedbackInLocale = "id"
+	FeedbackInLocaleEn FeedbackInLocale = "en"
+	FeedbackInLocaleId FeedbackInLocale = "id"
 )
 
 // Valid indicates whether the value is a known member of the FeedbackInLocale enum.
 func (e FeedbackInLocale) Valid() bool {
 	switch e {
-	case En:
+	case FeedbackInLocaleEn:
 		return true
-	case Id:
+	case FeedbackInLocaleId:
 		return true
 	default:
 		return false
@@ -180,6 +180,114 @@ func (e HealthCheckUnit) Valid() bool {
 	case Months:
 		return true
 	case Ratio:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MeLocale.
+const (
+	MeLocaleEn MeLocale = "en"
+	MeLocaleId MeLocale = "id"
+)
+
+// Valid indicates whether the value is a known member of the MeLocale enum.
+func (e MeLocale) Valid() bool {
+	switch e {
+	case MeLocaleEn:
+		return true
+	case MeLocaleId:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NewAccountSubtype.
+const (
+	NewAccountSubtypeBank            NewAccountSubtype = "bank"
+	NewAccountSubtypeCash            NewAccountSubtype = "cash"
+	NewAccountSubtypeCreditCard      NewAccountSubtype = "credit_card"
+	NewAccountSubtypeEwallet         NewAccountSubtype = "ewallet"
+	NewAccountSubtypeGold            NewAccountSubtype = "gold"
+	NewAccountSubtypeKta             NewAccountSubtype = "kta"
+	NewAccountSubtypeMoneyMarketFund NewAccountSubtype = "money_market_fund"
+	NewAccountSubtypePaylater        NewAccountSubtype = "paylater"
+)
+
+// Valid indicates whether the value is a known member of the NewAccountSubtype enum.
+func (e NewAccountSubtype) Valid() bool {
+	switch e {
+	case NewAccountSubtypeBank:
+		return true
+	case NewAccountSubtypeCash:
+		return true
+	case NewAccountSubtypeCreditCard:
+		return true
+	case NewAccountSubtypeEwallet:
+		return true
+	case NewAccountSubtypeGold:
+		return true
+	case NewAccountSubtypeKta:
+		return true
+	case NewAccountSubtypeMoneyMarketFund:
+		return true
+	case NewAccountSubtypePaylater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NewAccountType.
+const (
+	NewAccountTypeAsset     NewAccountType = "asset"
+	NewAccountTypeLiability NewAccountType = "liability"
+)
+
+// Valid indicates whether the value is a known member of the NewAccountType enum.
+func (e NewAccountType) Valid() bool {
+	switch e {
+	case NewAccountTypeAsset:
+		return true
+	case NewAccountTypeLiability:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingRequestAccountSubtype.
+const (
+	OnboardingRequestAccountSubtypeBank    OnboardingRequestAccountSubtype = "bank"
+	OnboardingRequestAccountSubtypeEwallet OnboardingRequestAccountSubtype = "ewallet"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingRequestAccountSubtype enum.
+func (e OnboardingRequestAccountSubtype) Valid() bool {
+	switch e {
+	case OnboardingRequestAccountSubtypeBank:
+		return true
+	case OnboardingRequestAccountSubtypeEwallet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingRequestLocale.
+const (
+	OnboardingRequestLocaleEn OnboardingRequestLocale = "en"
+	OnboardingRequestLocaleId OnboardingRequestLocale = "id"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingRequestLocale enum.
+func (e OnboardingRequestLocale) Valid() bool {
+	switch e {
+	case OnboardingRequestLocaleEn:
+		return true
+	case OnboardingRequestLocaleId:
 		return true
 	default:
 		return false
@@ -293,6 +401,11 @@ type AccountDetail struct {
 // AccountList defines model for AccountList.
 type AccountList struct {
 	Accounts []Account `json:"accounts"`
+}
+
+// AccountPatch defines model for AccountPatch.
+type AccountPatch struct {
+	Name string `json:"name"`
 }
 
 // AccountType defines model for AccountType.
@@ -702,6 +815,20 @@ type MarketSnapshot struct {
 	UsdIdr *FxQuote    `json:"usd_idr,omitempty"`
 }
 
+// Me defines model for Me.
+type Me struct {
+	// ExpectedIncome Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	ExpectedIncome *Money   `json:"expected_income,omitempty"`
+	Locale         MeLocale `json:"locale"`
+	Onboarded      bool     `json:"onboarded"`
+	PaydayDay      *int     `json:"payday_day,omitempty"`
+}
+
+// MeLocale defines model for Me.Locale.
+type MeLocale string
+
 // Money Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
 //
 // Example: 18345678.0000
@@ -798,6 +925,28 @@ type NetWorthPoint struct {
 	NetWorth Money `json:"net_worth"`
 }
 
+// NewAccount defines model for NewAccount.
+type NewAccount struct {
+	Currency Currency `json:"currency"`
+	Name     string   `json:"name"`
+
+	// OnBudget Hanya untuk aset IDR.
+	OnBudget bool `json:"on_budget"`
+
+	// OpeningBalance Saldo natural saat ini (aset dimiliki, utang terutang), ≥ 0.
+	OpeningBalance Money `json:"opening_balance"`
+
+	// Subtype bank/ewallet/cash/money_market_fund/gold untuk aset; credit_card/paylater/kta untuk utang.
+	Subtype NewAccountSubtype `json:"subtype"`
+	Type    NewAccountType    `json:"type"`
+}
+
+// NewAccountSubtype bank/ewallet/cash/money_market_fund/gold untuk aset; credit_card/paylater/kta untuk utang.
+type NewAccountSubtype string
+
+// NewAccountType defines model for NewAccount.Type.
+type NewAccountType string
+
 // NewsItem defines model for NewsItem.
 type NewsItem struct {
 	Id          int64     `json:"id"`
@@ -817,6 +966,45 @@ type NewsItem struct {
 type NewsList struct {
 	Items []NewsItem `json:"items"`
 }
+
+// OnboardingEnvelope Isi tepat satu dari monthly_budget (budget bulanan) atau pct (persen dari gaji).
+type OnboardingEnvelope struct {
+	Kind EnvelopeKind `json:"kind"`
+
+	// MonthlyBudget Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	MonthlyBudget *Money `json:"monthly_budget,omitempty"`
+	Name          string `json:"name"`
+
+	// Pct Persen dari gaji, (0, 100], mis. "20".
+	Pct *string `json:"pct,omitempty"`
+}
+
+// OnboardingRequest defines model for OnboardingRequest.
+type OnboardingRequest struct {
+	Account struct {
+		// Balance Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+		//
+		// Example: 18345678.0000
+		Balance  Money                           `json:"balance"`
+		Name     string                          `json:"name"`
+		OnBudget bool                            `json:"on_budget"`
+		Subtype  OnboardingRequestAccountSubtype `json:"subtype"`
+	} `json:"account"`
+	Envelopes []OnboardingEnvelope `json:"envelopes"`
+
+	// Income Gaji bersih per bulan.
+	Income    Money                   `json:"income"`
+	Locale    OnboardingRequestLocale `json:"locale"`
+	PaydayDay int                     `json:"payday_day"`
+}
+
+// OnboardingRequestAccountSubtype defines model for OnboardingRequest.Account.Subtype.
+type OnboardingRequestAccountSubtype string
+
+// OnboardingRequestLocale defines model for OnboardingRequest.Locale.
+type OnboardingRequestLocale string
 
 // PolicyRate defines model for PolicyRate.
 type PolicyRate struct {
@@ -1051,6 +1239,12 @@ type GetNetWorthParams struct {
 	Months *int `form:"months,omitempty" json:"months,omitempty"`
 }
 
+// CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
+type CreateAccountJSONRequestBody = NewAccount
+
+// RenameAccountJSONRequestBody defines body for RenameAccount for application/json ContentType.
+type RenameAccountJSONRequestBody = AccountPatch
+
 // TakeAiQuotaJSONRequestBody defines body for TakeAiQuota for application/json ContentType.
 type TakeAiQuotaJSONRequestBody = AiClient
 
@@ -1059,6 +1253,9 @@ type RecordAiUsageJSONRequestBody = AiUsage
 
 // SubmitFeedbackJSONRequestBody defines body for SubmitFeedback for application/json ContentType.
 type SubmitFeedbackJSONRequestBody = FeedbackIn
+
+// CompleteOnboardingJSONRequestBody defines body for CompleteOnboarding for application/json ContentType.
+type CompleteOnboardingJSONRequestBody = OnboardingRequest
 
 // PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
 type PreviewRuleJSONRequestBody = RulePreviewRequest

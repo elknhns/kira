@@ -48,7 +48,7 @@
     "askKira": "Ask Kira"
   },
   "Home": {
-    "greeting": "Good morning,",
+    "greeting": "Hi,",
     "name": "Raka",
     "netWorth": "Net worth",
     "assets": "Assets",
@@ -72,7 +72,37 @@
     "back": "Back to accounts",
     "balance": "Balance",
     "notFound": "This account wasn't found.",
-    "loadError": "We couldn't load your accounts yet. Try reloading in a moment."
+    "loadError": "We couldn't load your accounts yet. Try reloading in a moment.",
+    "emptyAssets": "No asset accounts yet. Add a bank account, e-wallet or cash below.",
+    "add": {
+      "open": "+ Add account",
+      "title": "Add account",
+      "name": "Account name",
+      "kind": "Type",
+      "assets": "Assets",
+      "debts": "Debts",
+      "currency": "Currency",
+      "balance": "Current balance",
+      "owed": "Amount owed now",
+      "onBudget": "Used for everyday spending (on-budget)",
+      "onBudgetHelp": "Its balance goes to the \"Unassigned\" envelope.",
+      "cancel": "Cancel",
+      "submit": "Save account",
+      "saving": "Saving…",
+      "errorName": "Enter an account name first.",
+      "errorInvalid": "Some fields aren't valid. Check the name, type and balance.",
+      "errorDemo": "The demo account is read-only. Sign in to manage your own accounts.",
+      "errorGeneric": "Couldn't save. Please try again shortly."
+    },
+    "manage": {
+      "title": "Manage account",
+      "save": "Save",
+      "renamed": "Account name saved.",
+      "archive": "Archive account",
+      "archiveConfirm": "Yes, archive",
+      "archiveHelp": "Archived accounts leave the list; their transaction history is kept.",
+      "notEmpty": "The balance must be zero before archiving. Move or pay off the balance first."
+    }
   },
   "Credit": {
     "currentBill": "Current balance",
@@ -106,7 +136,8 @@
     "overText": "{over}/month above the 30% limit banks commonly use for mortgages.",
     "noIncome": "The ratio appears once there are 3 months of salary data.",
     "ratioMeter": "Debt-to-income ratio {pct}, {zone} zone",
-    "installmentsTitle": "Active installments"
+    "installmentsTitle": "Active installments",
+    "empty": "No debts recorded yet. Credit cards, paylater or personal loans can be added below."
   },
   "Entries": {
     "history": "History",
@@ -151,7 +182,8 @@
     "credit_card": "Credit card",
     "paylater": "Paylater",
     "kta": "Personal loan",
-    "other": "Other"
+    "other": "Other",
+    "cash": "Cash"
   },
   "Simulate": {
     "title": "Simulate",
@@ -534,5 +566,61 @@
     "passkeyAdding": "Waiting for your device…",
     "passkeyAdded": "Passkey added. Next time, sign in without a password.",
     "passkeyFailed": "Passkey not added. Try again."
+  },
+  "Onboarding": {
+    "metaTitle": "Get started with Kira",
+    "welcome": "Hi, {name}! Four quick steps and Home shows your own numbers.",
+    "progress": "Step {step} of {total}",
+    "stepLanguage": "Language & currency",
+    "stepAccount": "Add your first account",
+    "stepPayday": "When is payday?",
+    "stepEnvelopes": "Set up envelopes",
+    "language": "Language",
+    "currency": "Base currency: Rupiah (IDR)",
+    "currencyNote": "You can add USD accounts later from Accounts; they are converted at ECB rates.",
+    "accountName": "Account name",
+    "accountNamePlaceholder": "e.g. BCA Tahapan",
+    "accountType": "Type",
+    "subtype": {
+      "bank": "Bank account",
+      "ewallet": "E-wallet"
+    },
+    "moreAccountsLater": "Credit cards, paylater and other accounts can be added later from Accounts.",
+    "balance": "Current balance",
+    "onBudget": "Used for everyday spending (on-budget)",
+    "onBudgetHelp": "Its balance is split into envelopes. Turn off for savings you don't touch.",
+    "income": "Monthly take-home pay",
+    "payday": "Payday",
+    "paydayOption": "Day {day}",
+    "paydayAccount": "Pay is recorded into {account}. Each payday, Kira splits it into envelopes with the \"Gajian\" (payday) rule.",
+    "envelopesHelp": "Pick the envelopes that fit and change the amounts any time. Percentage envelopes are funded from every paycheck.",
+    "envelopesLater": "More envelopes can be created later from Budget.",
+    "envelopesOffBudget": "Your first account is not on-budget, so no envelopes are created yet. You can set them up after adding an everyday account.",
+    "preset": {
+      "food": "Food",
+      "rent": "Rent",
+      "transport": "Transport",
+      "emergency": "Emergency fund",
+      "house": "House down payment",
+      "zakat": "Zakat"
+    },
+    "kindSpending": "Monthly spending",
+    "kindGoal": "Savings goal",
+    "amountFor": "Amount for {name}",
+    "perMonth": "/mo",
+    "pctOfIncome": "% of pay",
+    "back": "Back",
+    "next": "Continue",
+    "finish": "Go to Home",
+    "saving": "Saving…",
+    "footer": "Only needed once. Older transactions can be imported later from Home.",
+    "error": {
+      "accountName": "Enter an account name first.",
+      "income": "Enter your monthly take-home pay.",
+      "envelopeAmount": "Each selected envelope needs an amount above zero (percentages up to 2 decimals).",
+      "pctTotal": "Percentage envelopes can't add up to more than 100% of pay.",
+      "invalid": "Some fields aren't valid yet. Check the steps again.",
+      "generic": "Couldn't save. Please try again shortly."
+    }
   }
 }

@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import type { Cashflow, MarketSnapshot, NetWorth, NewsItem } from "@kira/api-client";
 import { Link } from "@/i18n/navigation";
 import { api, unwrap } from "@/lib/api/server";
+import { getSession } from "@/lib/auth/session";
 import { formatDecimal, formatMoney, formatMoneyCompact, formatPercent, abs, isNegative, type AppLocale } from "@/lib/money";
 import { formatDate, formatMonthLong } from "@/lib/format/date";
 import { Card, ErrorNote, PageTitle, SectionTitle } from "@/components/ui/Card";
@@ -15,6 +16,8 @@ import { MarketCard, NewsCard } from "./MarketCards";
 export async function HomeView({ locale }: { locale: AppLocale }) {
   const t = await getTranslations("Home");
   let nw: NetWorth, cf: Cashflow, market: MarketSnapshot | null, news: NewsItem[] | null;
+  // Nama depan user beta; pengunjung tanpa sesi melihat persona demo.
+  const firstName = (await getSession())?.user.name.trim().split(/\s+/)[0] || t("name");
   try {
     // Data pasar & berita bersifat pelengkap: kalau gagal, Beranda tetap tampil tanpa kartunya.
     [nw, cf, market, news] = await Promise.all([
@@ -33,7 +36,7 @@ export async function HomeView({ locale }: { locale: AppLocale }) {
     <>
       <div>
         <p className="text-sm text-muted">{t("greeting")}</p>
-        <PageTitle>{t("name")}</PageTitle>
+        <PageTitle>{firstName}</PageTitle>
       </div>
 
       <section aria-labelledby="nw-title" className="flex flex-col gap-5 rounded-hero bg-hero p-6 text-white">

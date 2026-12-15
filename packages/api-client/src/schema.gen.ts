@@ -31,7 +31,11 @@ export interface paths {
         /** Daftar akun beserta saldo natural (aset dan utang positif) */
         get: operations["listAccounts"];
         put?: never;
-        post?: never;
+        /**
+         * Buka akun aset/utang baru beserta saldo awalnya
+         * @description Saldo awal dicatat sebagai jurnal pembuka (kind opening) lawan akun ekuitas "Saldo awal". Akun demo read-only: 403 DEMO_READ_ONLY.
+         */
+        post: operations["createAccount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -49,6 +53,64 @@ export interface paths {
         get: operations["getAccount"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Ganti nama akun */
+        patch: operations["renameAccount"];
+        trace?: never;
+    };
+    "/v1/accounts/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arsipkan akun (hanya bila saldonya nol; 409 ACCOUNT_NOT_EMPTY bila belum)
+         * @description Riwayat jurnalnya tetap ada; akun hilang dari daftar dan tidak bisa diposting lagi.
+         */
+        post: operations["archiveAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pengaturan user dan status onboarding */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simpan hasil wizard awal sekaligus (idempoten, aman diulang)
+         * @description Membuat akun pertama + saldo awal, akun gaji, amplop, budget 12 bulan, dan aturan "Gajian", lalu menandai user sudah onboarding. Dipanggil ulang tidak menggandakan apa pun. Akun demo read-only: 403 DEMO_READ_ONLY.
+         */
+        post: operations["completeOnboarding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -423,6 +485,54 @@ export interface components {
             on_budget: boolean;
             balance: components["schemas"]["Money"];
             credit?: components["schemas"]["CreditTerms"];
+        };
+        NewAccount: {
+            name: string;
+            /** @enum {string} */
+            type: "asset" | "liability";
+            /**
+             * @description bank/ewallet/cash/money_market_fund/gold untuk aset; credit_card/paylater/kta untuk utang.
+             * @enum {string}
+             */
+            subtype: "bank" | "ewallet" | "cash" | "money_market_fund" | "gold" | "credit_card" | "paylater" | "kta";
+            currency: components["schemas"]["Currency"];
+            /** @description Saldo natural saat ini (aset dimiliki, utang terutang), ≥ 0. */
+            opening_balance: components["schemas"]["Money"];
+            /** @description Hanya untuk aset IDR. */
+            on_budget: boolean;
+        };
+        AccountPatch: {
+            name: string;
+        };
+        Me: {
+            onboarded: boolean;
+            /** @enum {string} */
+            locale: "id" | "en";
+            payday_day?: number;
+            expected_income?: components["schemas"]["Money"];
+        };
+        OnboardingRequest: {
+            /** @enum {string} */
+            locale: "id" | "en";
+            account: {
+                name: string;
+                /** @enum {string} */
+                subtype: "bank" | "ewallet";
+                balance: components["schemas"]["Money"];
+                on_budget: boolean;
+            };
+            payday_day: number;
+            /** @description Gaji bersih per bulan. */
+            income: components["schemas"]["Money"];
+            envelopes: components["schemas"]["OnboardingEnvelope"][];
+        };
+        /** @description Isi tepat satu dari monthly_budget (budget bulanan) atau pct (persen dari gaji). */
+        OnboardingEnvelope: {
+            name: string;
+            kind: components["schemas"]["EnvelopeKind"];
+            monthly_budget?: components["schemas"]["Money"];
+            /** @description Persen dari gaji, (0, 100], mis. "20". */
+            pct?: string;
         };
         AccountList: {
             accounts: components["schemas"]["Account"][];
@@ -995,6 +1105,31 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    createAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAccount"];
+            };
+        };
+        responses: {
+            /** @description Dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getAccount: {
         parameters: {
             query?: never;
@@ -1014,6 +1149,96 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountDetail"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    renameAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Tersimpan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    archiveAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Diarsipkan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingRequest"];
+            };
+        };
+        responses: {
+            /** @description Tersimpan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };
