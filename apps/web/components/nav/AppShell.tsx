@@ -1,9 +1,9 @@
 import { Suspense, type ReactNode } from "react";
 import Image from "next/image";
-import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { BottomNav } from "./BottomNav";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { AccountBadge } from "@/features/auth/AccountBadge";
 import { FeedbackButton } from "@/features/feedback/FeedbackButton";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { Sidebar } from "./Sidebar";
@@ -12,12 +12,11 @@ import { Sidebar } from "./Sidebar";
  * Kerangka aplikasi: sidebar di ≥ 768 px, bar atas ringkas + navigasi bawah di HP.
  * Komponen yang membaca URL (pathname, query) dibungkus Suspense supaya kerangka tetap bisa di-prerender.
  */
-export async function AppShell({ children }: { children: ReactNode }) {
-  const t = await getTranslations("Header");
+export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh md:flex">
       <Suspense fallback={<div className="hidden w-60 shrink-0 border-r border-line bg-surface md:block" />}>
-        <Sidebar />
+        <Sidebar account={<Suspense fallback={<span className="h-11" />}><AccountBadge /></Suspense>} />
       </Suspense>
       <div className="min-w-0 flex-1">
         <header className="flex items-center justify-between gap-3 px-4 pt-4 md:hidden">
@@ -27,7 +26,9 @@ export async function AppShell({ children }: { children: ReactNode }) {
             <Image src="/kira-wordmark-white.svg" alt="Kira" width={50} height={26} className="hidden dark:block" />
           </Link>
           <div className="flex items-center gap-2">
-            <span title={t("demo")} className="rounded-input bg-warn-bg px-2 py-1 text-[11px] font-bold text-warn-fg">{t("demoShort")}</span>
+            <Suspense fallback={<span className="h-11 w-16" />}>
+              <AccountBadge compact />
+            </Suspense>
             <Suspense fallback={<span className="h-11 w-[86px]" />}>
               <LanguageSwitch />
             </Suspense>

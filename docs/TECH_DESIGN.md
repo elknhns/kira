@@ -68,7 +68,9 @@ flowchart LR
 - **Koneksi DB dari serverless:** pakai **endpoint pooled** Neon + pool `pgx` kecil per instance (mis. `MaxConns` 2–4).
 - **API Go portabel:** router chi diekspos sebagai `http.Handler` standar; adapter Vercel hanya satu file tipis (`api/index.go`). Ada **Dockerfile** sejak minggu 1, sehingga API yang sama bisa jalan sebagai container di **Fly.io** atau **Railway** tanpa ubah kode, kalau kelak butuh proses jangka panjang (WebSocket, job berat) atau keluar dari syarat non-komersial Vercel Hobby.
 
-**Alur auth:** Better Auth di Next.js mengelola login/session (tabel di schema `auth`). Untuk memanggil Go API, frontend meminta **JWT berumur pendek** (plugin JWT Better Auth), dan Go memverifikasinya lewat **JWKS** dari Next.js. Go tidak menyimpan session sendiri.
+**Alur auth (M9):** Better Auth di Next.js mengelola login/session (tabel di schema `auth`: email+password, Google, passkey). Setiap panggilan server Next.js → Go membawa **JWT EdDSA berumur 5 menit** (plugin JWT Better Auth, `iss=kira-web`, `aud=kira-api`) yang ditandatangani di server; browser tidak pernah memegangnya. Go (`internal/auth`) membaca **kunci publik dari view `auth.v_jwks`** di database yang sama, bukan dari endpoint JWKS HTTP: service Go privat di Vercel tidak bisa memanggil balik web, dan satu baca DB yang di-cache lebih sederhana. `kid` yang belum dikenal memicu baca ulang (rotasi kunci), paling sering sekali per 30 detik. Pengunjung tanpa sesi tetap mendapat token dengan `sub` = user demo (Raka), jadi demo tanpa daftar tetap jalan; Go menolak tulis untuk user itu. Go tidak menyimpan session sendiri.
+
+**Beta tertutup:** user baru (email maupun Google) wajib membawa kode undangan sekali pakai (`auth.invite`, dibuat dengan `task invite`). Kode dicek dulu oleh server action (cookie httpOnly `kira_invite`), lalu dipakai **atomik** di hook `user.create.before` Better Auth, satu-satunya titik yang dilewati semua jalur pendaftaran, termasuk callback OAuth. Passkey hanya untuk masuk: ditambahkan setelah akun ada.
 
 ---
 
@@ -154,7 +156,7 @@ Satu baris = satu modul = satu kartu (`doc.go` / `README.md`) saat implementasi.
 | `market` | Data pasar eksternal: kurs, BI rate, berita. | `Rate(from, to, date)`, `Latest`, `PolicyRate`, `News`, `RefreshFX`, `RefreshNews` | Adapter ECB & RSS per sumber, cache, fallback ke hari kerja sebelumnya, sanitasi teks berita | `ErrRateUnavailable` | `platform` | currencies, fx_rates, policy_rates, news_items |
 | `profile` | Pengaturan user. | `Get`, `UpdateSettings` | Default locale & mata uang, status persetujuan AI | `ErrInvalidSetting` | `market` (mata uang), `platform` | user_settings |
 | `aiquota` | Penjaga biaya AI. | `Allow(user)`, `Record(usage)` | Batas harian per user, batas lebih ketat untuk demo, budget global bulanan | `ErrQuotaExceeded` | `platform` | ai_usage_daily |
-| `httpapi` | Pintu HTTP: tipis, tanpa logika bisnis. | `Router() http.Handler` | Verifikasi JWT via JWKS, middleware idempotency request, guard demo read-only, validasi OpenAPI, pemetaan error domain → status HTTP | (memetakan semua error di atas) | semua modul di atas | idempotency_keys |
+| `httpapi` | Pintu HTTP: tipis, tanpa logika bisnis. | `Router() http.Handler` | Verifikasi JWT (kunci dari `auth.v_jwks`, modul `auth`), middleware idempotency request, guard demo read-only, validasi OpenAPI, pemetaan error domain → status HTTP | (memetakan semua error di atas) | semua modul di atas | idempotency_keys |
 | `platform` | Infrastruktur bersama yang sengaja dangkal. | `DB`, `InTx`, `Config`, `Clock`, `Logger` | Pool pgx, konfigurasi env, jam yang bisa dipalsukan di test | – | – | – |
 
 **Arah dependensi (tanpa siklus, dicek CI):**
@@ -257,7 +259,7 @@ Satu database Postgres, **satu schema per modul** (*modular monolith*). Schema `
 
 | Schema | Pemilik | Tabel | View publik (read-only, bagian antarmuka) |
 |---|---|---|---|
-| `auth` | Better Auth (Next.js) | user, session, account (OAuth), jwks | – |
+| `auth` | Better Auth (Next.js) | user, session, account (OAuth), verification, jwks, passkey, invite | `v_jwks` (kunci publik untuk Go) |
 | `market` | `market` | currencies, fx_rates, policy_rates, news_items | `market.v_latest_rates` |
 | `profile` | `profile` | user_settings | – |
 | `ledger` | `ledger` | accounts, journal_entries, postings, **envelopes**, allocation_entries, allocation_postings | `ledger.v_account_balances`, `ledger.v_envelope_balances` |
@@ -1069,7 +1071,7 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 4b. Component primitives: shadcn/Radix sebagai fondasi + React Aria untuk input nominal & tanggal (dibanding MUI, Ant Design, Mantine, Headless UI, Ark UI, Base UI).
 5. Arsitektur AI: tool, bukan hitungan LLM; batasan "bukan nasihat investasi". **Ditulis:** `docs/adr/0005-ai-assistant-tools.md` (tool `{view, summary}`, cek angka pasca-jawaban, kuota di modul `aiquota`).
 6. Lokasi tiap jenis state di frontend.
-7. Auth: Better Auth + JWT/JWKS ke Go.
+7. Auth: Better Auth + JWT ke Go (kunci publik lewat view `auth.v_jwks`).
 8. Hosting: Vercel (Next.js + Go Functions) + Neon, region Singapura; API Go portabel via `http.Handler` + Dockerfile (dibanding Railway, Fly.io).
 9. Desain kode: deep module + codebase ramah AI (kartu modul, AGENTS.md, kontrak eksplisit, feedback loop cepat).
 10. Database per modul: satu schema Postgres per modul, view `v_*` sebagai antarmuka baca, FK searah dependensi (dibanding satu schema `app` dan database per service).

@@ -9,7 +9,8 @@
     "demoShort": "Demo",
     "language": "Language",
     "switchLanguageLabel": "Switch language to Bahasa Indonesia",
-    "about": "About Kira"
+    "about": "About Kira",
+    "signIn": "Sign in"
   },
   "Theme": {
     "label": "Theme: {current}. Switch to {next}",
@@ -502,5 +503,31 @@
     "starterHealth": "Check my financial health",
     "starterWedding": "If I get married next year, how much later is my down payment?",
     "starterChance": "How sure is my down payment if markets swing?"
+  },
+  "Auth": {
+    "metaTitle": "Sign in · Kira",
+    "modeLabel": "Sign in or sign up",
+    "signin": "Sign in",
+    "signup": "Sign up",
+    "signinTitle": "Sign in to Kira",
+    "signupTitle": "Create an account",
+    "inviteTitle": "Invite code",
+    "inviteHelp": "Kira is in closed beta. Enter the invite code you received.",
+    "inviteLabel": "Invite code",
+    "continue": "Continue",
+    "google": "Continue with Google",
+    "passkey": "Sign in with a passkey",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password (min. 10 characters)",
+    "signinSubmit": "Sign in",
+    "signupSubmit": "Sign up",
+    "backToDemo": "Back to demo",
+    "signOut": "Sign out",
+    "error": {
+      "generic": "Sign-in failed. Check your email and password.",
+      "invite": "A valid invite code is required to create an account.",
+      "inviteInvalid": "Unknown, used, or expired code."
+    }
   }
 }

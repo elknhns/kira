@@ -9,7 +9,8 @@
     "demoShort": "Demo",
     "language": "Bahasa",
     "switchLanguageLabel": "Ganti bahasa ke English",
-    "about": "Tentang Kira"
+    "about": "Tentang Kira",
+    "signIn": "Masuk"
   },
   "Theme": {
     "label": "Tema: {current}. Ganti ke {next}",
@@ -502,5 +503,31 @@
     "starterHealth": "Cek kesehatan keuanganku dong",
     "starterWedding": "Kalau aku nikah tahun depan, DP rumah mundur berapa lama?",
     "starterChance": "Seberapa yakin DP rumahku tercapai kalau pasar naik-turun?"
+  },
+  "Auth": {
+    "metaTitle": "Masuk · Kira",
+    "modeLabel": "Masuk atau daftar",
+    "signin": "Masuk",
+    "signup": "Daftar",
+    "signinTitle": "Masuk ke Kira",
+    "signupTitle": "Buat akun",
+    "inviteTitle": "Kode undangan",
+    "inviteHelp": "Kira sedang beta tertutup. Masukkan kode undangan yang kamu terima.",
+    "inviteLabel": "Kode undangan",
+    "continue": "Lanjut",
+    "google": "Lanjut dengan Google",
+    "passkey": "Masuk dengan passkey",
+    "name": "Nama",
+    "email": "Email",
+    "password": "Kata sandi (min. 10 karakter)",
+    "signinSubmit": "Masuk",
+    "signupSubmit": "Daftar",
+    "backToDemo": "Kembali ke demo",
+    "signOut": "Keluar",
+    "error": {
+      "generic": "Gagal masuk. Periksa email dan kata sandi.",
+      "invite": "Butuh kode undangan yang masih berlaku untuk membuat akun.",
+      "inviteInvalid": "Kode tidak dikenal, sudah dipakai, atau kedaluwarsa."
+    }
   }
 }

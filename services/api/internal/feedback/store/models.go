@@ -170,6 +170,93 @@ type ApiIdempotencyKey struct {
 	CreatedAt   time.Time
 }
 
+type AuthAccount struct {
+	ID                    uuid.UUID
+	AccountId             string
+	ProviderId            string
+	UserId                uuid.UUID
+	AccessToken           *string
+	RefreshToken          *string
+	IdToken               *string
+	AccessTokenExpiresAt  *time.Time
+	RefreshTokenExpiresAt *time.Time
+	Scope                 *string
+	Password              *string
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
+type AuthInvite struct {
+	Code      string
+	Note      string
+	CreatedAt time.Time
+	ExpiresAt *time.Time
+	UsedAt    *time.Time
+	UsedEmail *string
+	UsedBy    uuid.NullUUID
+}
+
+type AuthJwk struct {
+	ID         uuid.UUID
+	PublicKey  string
+	PrivateKey string
+	CreatedAt  time.Time
+	ExpiresAt  *time.Time
+	Alg        *string
+	Crv        *string
+}
+
+type AuthPasskey struct {
+	ID           uuid.UUID
+	Name         *string
+	PublicKey    string
+	UserId       uuid.UUID
+	CredentialID string
+	Counter      int32
+	DeviceType   string
+	BackedUp     bool
+	Transports   *string
+	CreatedAt    *time.Time
+	Aaguid       *string
+}
+
+type AuthSession struct {
+	ID        uuid.UUID
+	ExpiresAt time.Time
+	Token     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	IpAddress *string
+	UserAgent *string
+	UserId    uuid.UUID
+}
+
+type AuthUser struct {
+	ID            uuid.UUID
+	Name          string
+	Email         string
+	EmailVerified bool
+	Image         *string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type AuthVJwk struct {
+	Kid       uuid.UUID
+	PublicJwk string
+	Alg       string
+	ExpiresAt *time.Time
+}
+
+type AuthVerification struct {
+	ID         uuid.UUID
+	Identifier string
+	Value      string
+	ExpiresAt  time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type BudgetEnvelopeBudget struct {
 	EnvelopeID uuid.UUID
 	Month      time.Time

@@ -20,8 +20,8 @@ import (
 type Config struct {
 	DatabaseURL string
 	Addr        string
-	// DemoUserID adalah user persona Raka. Selama login belum ada,
-	// semua request dilayani sebagai user ini (read-only).
+	// DemoUserID adalah user persona Raka: sub token untuk pengunjung tanpa sesi.
+	// Hanya-baca; nilainya harus sama dengan DEMO_USER_ID di web.
 	DemoUserID uuid.UUID
 	// JobsSecret melindungi /internal/jobs/* (dipanggil penjadwal). Kosong = endpoint mati.
 	JobsSecret string

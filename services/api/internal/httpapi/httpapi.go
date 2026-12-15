@@ -5,8 +5,9 @@
 // Kontrak: packages/api-spec/openapi.yaml. Tipe di api.gen.go di-generate
 // dari situ (`task gen`); jangan diedit manual.
 //
-// Auth: selama login belum ada, semua request dilayani sebagai user demo
-// (Config.DemoUserID). Verifikasi JWT via JWKS menggantikan currentUser nanti.
+// Auth: setiap request /v1 wajib membawa JWT dari Next.js (Authorization: Bearer).
+// Pengunjung tanpa sesi mendapat token dengan sub = user demo; user demo hanya-baca
+// (lihat errDemoReadOnly). /healthz terbuka, /internal/jobs memakai JobsSecret.
 package httpapi
 
 import (
@@ -49,6 +50,7 @@ type Deps struct {
 	Market     *market.Market
 	Quota      *aiquota.Quota
 	Feedback   *feedback.Feedback
+	Auth       Authenticator
 	DemoUserID uuid.UUID
 	JobsSecret string // kosong = endpoint /internal/jobs mati
 	Now        func() time.Time
@@ -58,6 +60,11 @@ type server struct{ Deps }
 
 type ctxKey struct{}
 
+// Authenticator memetakan bearer token ke user id (auth.Verifier; test memakai kunci sendiri).
+type Authenticator interface {
+	Verify(ctx context.Context, token string) (uuid.UUID, error)
+}
+
 // Router mengembalikan http.Handler standar, jadi bisa dipasang di Vercel Function maupun container.
 func Router(d Deps) http.Handler {
 	if d.Now == nil {
@@ -66,9 +73,10 @@ func Router(d Deps) http.Handler {
 	s := &server{d}
 	r := chi.NewRouter()
 	// sentryhttp mencatat panic lalu melempar ulang ke Recoverer (yang membalas 500).
-	r.Use(middleware.RequestID, middleware.Recoverer, sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle, s.currentUser)
+	r.Use(middleware.RequestID, middleware.Recoverer, sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle)
 	r.Get("/healthz", s.healthz)
 	r.Route("/v1", func(r chi.Router) {
+		r.Use(s.authenticate)
 		r.Get("/accounts", s.listAccounts)
 		r.Get("/accounts/{id}", s.getAccount)
 		r.Get("/entries", s.listEntries)
@@ -97,9 +105,20 @@ func Router(d Deps) http.Handler {
 	return r
 }
 
-func (s *server) currentUser(next http.Handler) http.Handler {
+func (s *server) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, s.DemoUserID)))
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok || token == "" {
+			writeProblem(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Token tidak ada", "")
+			return
+		}
+		user, err := s.Auth.Verify(r.Context(), token)
+		if err != nil {
+			slog.InfoContext(r.Context(), "kira: token ditolak", "err", err)
+			writeProblem(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Token tidak valid", "")
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, user)))
 	})
 }
 

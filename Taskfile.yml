@@ -33,6 +33,12 @@ tasks:
     cmds:
       - 'go run ./cmd/feedback {{.CLI_ARGS}}'
 
+  invite:
+    desc: Buat kode undangan beta ke DATABASE_URL (mis. -- -n 5 -note "batch 1"; -- -list)
+    dir: services/api
+    cmds:
+      - 'go run ./cmd/invite {{.CLI_ARGS}}'
+
   seed:
     desc: Isi data persona Raka untuk user demo
     dir: services/api

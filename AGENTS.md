@@ -9,12 +9,14 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
   - `market`: kurs ECB, BI-Rate, berita RSS. `credit`: limit & cicilan. `reports`: ringkasan baca-saja.
   - `aiquota`: kuota pesan & budget asisten AI (per klien hash-IP, per hari, per bulan).
   - `feedback`: masukan pengunjung (tanpa data pribadi, batas harian per hash-IP). `task feedback` untuk membacanya.
+  - `auth`: verifikasi JWT dari Better Auth (kunci publik lewat view `auth.v_jwks`). Tabel `auth.*` lain milik Next.js.
   - `httpapi`: handler tipis + pemetaan error. `platform`: config, DB, transaksi.
   - `db/migrations` (goose), `db/queries/<modul>` (sqlc → `internal/<modul>/store`).
 - `packages/engine/`: engine simulasi Go murni (kartu di `doc.go`); `cmd/wasm` → `apps/web/public/engine/engine.wasm` (di-commit). Di web: `apps/web/lib/engine` (worker + `useProjection`).
 - `packages/api-spec/openapi.yaml`: kontrak API, sumber kebenaran Go & TS.
 - `packages/api-client`: client TS hasil generate.
 - `apps/web`: Next.js (App Router) + next-intl (`/id`, `/en`).
+  - Login: Better Auth di `lib/auth` (route `app/api/auth`, halaman `/login`). `api()` menyisipkan JWT (sesi user, atau user demo bila tanpa sesi).
   - `features/kira`: asisten AI (route `app/api/chat`). Semua angka dari tool; LLM tidak menghitung (ADR 0005). Eval di `features/kira/evals` (`task eval`, hasil `docs/evals.md`).
 
 ## Perintah
@@ -23,6 +25,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - `task engine:build`: setelah mengubah `packages/engine`; commit `engine.wasm` + `wasm_exec.js`. `task test:engine`: test Go + paritas WASM (`go test -update` bila golden memang berubah).
 - `task test:api -- ./internal/ledger/...`: test satu modul Go (butuh Postgres di :5433).
 - `task db:reset`: database lokal dari nol + seed persona Raka. `task jobs:run -- fx news`: isi kurs & berita asli.
+- `task invite -- -note …`: buat kode undangan beta (sekali pakai).
 - `task bi-rate:set -- -pct … -date … -url …`: setelah RDG BI (BI-Rate diisi manual, bukan scraping).
 - `task test:e2e`: smoke test Playwright + axe ke app yang sedang jalan (lokal: `PLAYWRIGHT_CHANNEL=chrome`).
 - `task check`: semua yang dicek CI.
@@ -35,5 +38,6 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - Uang: `decimal.Decimal` di Go, string di JSON & TS. Tidak pernah `float64`/`Number()` (kecuali engine simulasi dan `toPlotValue` di `apps/web/lib/money` untuk geometri grafik). Rasio & persen dihitung server.
 - Ledger append-only; koreksi lewat jurnal balik. Invarian dijaga database (lihat `00001_init.sql`).
 - Modul hanya membaca schema modul lain lewat antarmuka Go atau view `v_*`.
+- `user_id` selalu dari JWT (`userFrom(r)`), tidak pernah dari body/query. Endpoint baru masuk ke `internal/httpapi/isolation_test.go`.
 - Kode generated (`store/`, `api.gen.go`) tidak diedit manual.
 - Identifier dalam bahasa Inggris; teks UI lewat i18n.

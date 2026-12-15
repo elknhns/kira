@@ -1,12 +1,21 @@
 import "server-only";
 import { createKiraClient } from "@kira/api-client";
+import { getApiToken } from "@/lib/auth/session";
 
-// Satu-satunya jalan ke Go API dari server Next.js.
-// Nanti: menyisipkan JWT user dari Better Auth.
+// Satu-satunya jalan ke Go API dari server Next.js. Setiap request membawa JWT
+// (user yang masuk, atau user demo) yang diverifikasi Go dengan kunci publik dari auth.v_jwks.
 // URL dibaca saat request: di Vercel, API_BASE_URL berasal dari service binding
 // yang hanya ada saat runtime, bukan saat build.
+// Token disisipkan lewat fetch, bukan client.use(): middleware openapi-fetch membuat id request
+// dengan Math.random() sebelum akses dinamis apa pun, dan cacheComponents menolaknya saat prerender.
 export function api() {
-  return createKiraClient(process.env.API_BASE_URL ?? "http://localhost:8080");
+  return createKiraClient(process.env.API_BASE_URL ?? "http://localhost:8080", {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = new Request(input, init);
+      req.headers.set("Authorization", `Bearer ${await getApiToken()}`);
+      return fetch(req);
+    },
+  });
 }
 
 export class ApiError extends Error {

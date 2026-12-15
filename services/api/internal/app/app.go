@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"kira/services/api/internal/aiquota"
+	"kira/services/api/internal/auth"
 	"kira/services/api/internal/budget"
 	"kira/services/api/internal/credit"
 	"kira/services/api/internal/feedback"
@@ -51,7 +52,7 @@ func New(ctx context.Context, cfg platform.Config) (*App, error) {
 	a.Feedback = feedback.New(db, feedback.Limits{PerClientDaily: 5, TotalDaily: 300})
 	a.Handler = httpapi.Router(httpapi.Deps{
 		DB: db, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, Goals: a.Goals, Sim: a.Sim,
-		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
+		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Auth: auth.New(db), DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
 	})
 	return a, nil
 }

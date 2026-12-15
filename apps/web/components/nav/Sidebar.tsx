@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -10,7 +11,7 @@ import { LanguageSwitch } from "./LanguageSwitch";
 import { isActive, NAV_ITEMS } from "./items";
 
 /** Sidebar untuk layar ≥ 768 px. "Tanya Kira" jadi tombol primary. */
-export function Sidebar() {
+export function Sidebar({ account }: { account: ReactNode }) {
   const t = useTranslations("Nav");
   const th = useTranslations("Header");
   const pathname = usePathname();
@@ -46,7 +47,7 @@ export function Sidebar() {
         <Link href="/about" className="flex min-h-11 items-center rounded-sm px-1 text-sm font-semibold text-primary hover:underline">
           {th("about")}
         </Link>
-        <span title={th("demo")} className="w-fit rounded-input bg-warn-bg px-2.5 py-1.5 text-xs font-bold text-warn-fg">{th("demoShort")}</span>
+        {account}
         <div className="flex items-center gap-2">
           <LanguageSwitch />
           <ThemeToggle />

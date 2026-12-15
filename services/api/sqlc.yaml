@@ -74,3 +74,10 @@ sql:
       go:
         <<: *go
         out: internal/feedback/store
+  - engine: postgresql
+    schema: db/migrations
+    queries: db/queries/auth
+    gen:
+      go:
+        <<: *go
+        out: internal/auth/store

@@ -6,12 +6,17 @@ info:
     Kontrak API Kira (sumber kebenaran untuk Go dan TypeScript).
     Nominal selalu string desimal + kode mata uang; tidak pernah number.
     Error memakai RFC 9457 (application/problem+json) dengan `code` yang stabil.
+    Semua /v1 wajib `Authorization: Bearer <JWT>` dari Better Auth (server Next.js);
+    tanpa token atau token tidak valid = 401 UNAUTHENTICATED. user_id selalu dari token.
 servers:
   - url: /
+security:
+  - bearerAuth: []
 paths:
   /healthz:
     get:
       operationId: healthz
+      security: []
       summary: Cek API dan database hidup
       responses:
         "200":
@@ -327,6 +332,12 @@ paths:
         "204": { description: Tersimpan }
         default: { $ref: "#/components/responses/Problem" }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: EdDSA, iss=kira-web, aud=kira-api, umur 5 menit. Kunci publik di view auth.v_jwks.
   responses:
     Problem:
       description: Error (RFC 9457)
