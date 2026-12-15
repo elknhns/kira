@@ -1,7 +1,7 @@
-# Kira — Rencana Requirements (v4.5)
+# Kira — Rencana Requirements (v5)
 
 > **Status:** v4.5 (semua keputusan besar sudah diambil), sekarang dalam bahasa Indonesia. Versi sebelumnya (v3, bahasa Inggris) ada di [archive/PLAN-v3-en.md](archive/PLAN-v3-en.md).
-> Siap dieksekusi mulai minggu 1 (§6).
+> Milestone 1–8 (§6) selesai. Fase berikutnya: **beta tertutup** (§11).
 > **Tech design:** [TECH_DESIGN.md](TECH_DESIGN.md) · **Prototype:** https://claude.ai/artifact/MFG2SCbtm7dyvfwJENkHSe
 
 ## Perubahan di v4
@@ -125,7 +125,7 @@ Input manual; tidak ada integrasi ke bank atau paylater.
 - **P0** Kategori dengan default lokal: makan, ojol & transportasi, kos/sewa, belanja online, pulsa & internet, kirim ke orang tua, arisan, zakat/sedekah, langganan, kesehatan.
 - **P0** Grafik kekayaan bersih (aset vs utang) + **diagram Sankey arus kas** (pemasukan → kategori → tabungan).
 - **P1** Rasio tabungan, burn rate, "dana darurat cukup untuk berapa bulan".
-- **P1** Import CSV mutasi rekening (setelah 8 minggu, kecuali ditukar; lihat §6).
+- **P1** Import CSV mutasi rekening (masuk beta tertutup, M11; lihat §11).
 
 ### 3.4 Anggaran amplop & aturan otomatis
 - **P0** Amplop virtual dicatat di buku kedua (jurnal alokasi). Aturan yang selalu berlaku: `Belum dialokasikan + Σ amplop = Σ saldo rekening on-budget`. Database meng-enforce-nya dan property test memeriksanya.
@@ -252,7 +252,7 @@ Job terjadwal: kurs harian, data pasar, RSS berita, (nanti) aturan bulanan
 - Monte Carlo lanjutan (banyak worker, canvas, 10.000 jalur).
 - AI mengusulkan perubahan data (kartu konfirmasi) dan berita yang relevan dengan user, yang pindah ke P1 setelah 8 minggu.
 - PWA offline.
-- Import CSV.
+- Import CSV (kini masuk M11, §11).
 - Run aturan terjadwal + rollover.
 - Pindah antar persona.
 - Strategi pelunasan utang.
@@ -339,3 +339,31 @@ Persiapan yang sudah ikut terbayar di 8 minggu ini: desain mobile-first, engine 
 5. ~~Bahasa README~~ → **Inggris**, versi Indonesia opsional (v4.3).
 
 **Semua pertanyaan terbuka sudah terjawab.** Langkah berikutnya: mulai minggu 1 (§6).
+
+---
+
+## 11. Fase beta tertutup *(v5)*
+
+**Tujuan:** 10–30 orang undangan memakai Kira untuk **uang mereka sendiri**, bukan akun demo. Ini sinyal validasi pertama di "Setelah PoC" (§8). Akun demo Raka tetap ada untuk reviewer.
+
+**Keputusan (Desember 2026):**
+| Topik | Pilihan | Catatan |
+|---|---|---|
+| Target | **Beta tertutup, lewat undangan** | Pendaftaran publik dibuka setelah stabil |
+| Login | **Google OAuth + email & password + passkey** (Better Auth, sesuai TD §3) | Reset password dan verifikasi email butuh penyedia email + domain pengirim (belum diputuskan) |
+| Input data v1 | **Akun & saldo awal, catat transaksi, amplop & aturan gajian** | Utang, limit kredit & tujuan tetap dari seed/belakangan |
+| Integrasi bank | **Tidak di beta; diganti impor mutasi CSV** | Agregator (Brankas, Brick, Ayoconnect) butuh badan usaha, kontrak & biaya per panggilan; payment gateway (Midtrans, Xendit) hanya untuk menerima pembayaran |
+
+**Prinsip:** setiap milestone tetap live di produksi, dan fitur yang belum siap disembunyikan untuk user beta (bukan cabang panjang).
+
+| Milestone | Fokus | Isi | Selesai kalau… |
+|---|---|---|---|
+| **9** | Auth & isolasi data | Better Auth (Google, email & password, passkey), schema `auth`, plugin JWT → Go memverifikasi lewat JWKS; `user_id` dari token menggantikan `DEMO_USER_ID`; "Coba demo" = token demo hanya-baca; **gerbang undangan** (kode/allowlist); test lintas-user untuk setiap endpoint | User A tidak bisa membaca atau menulis data user B, dibuktikan test; demo tetap jalan tanpa daftar |
+| **10** | Onboarding & akun | Empty state di semua halaman, wizard awal (akun + saldo awal lewat jurnal pembuka), tambah/ubah/arsipkan akun | User baru sampai ke Beranda berisi datanya sendiri dalam < 3 menit |
+| **11** | Catat transaksi + impor CSV | Pemasukan, pengeluaran, transfer; koreksi = jurnal balik; kategori; idempotency key; tambah cepat di HP; daftar + filter. **Impor mutasi CSV** dari bank/e-wallet: pemetaan kolom (disimpan per sumber), pratinjau sebelum masuk, idempotency key dari hash tanggal + nominal + keterangan supaya unggah ulang tidak dobel; file tidak disimpan | Mencatat satu pengeluaran di HP ≤ 10 detik; mutasi sebulan dari satu bank masuk lewat CSV tanpa duplikat |
+| **12** | Amplop & aturan gajian | Buat/ubah amplop dan aturan; **Run sungguhan** (bukan hanya dry-run) untuk user non-demo; budget bulanan | Gajian pertama user beta teralokasi lewat aturan |
+| **13** | Siap beta | Halaman privasi (UU PDP), **ekspor & hapus semua data**, kuota AI per user, backup/branch Neon, Sentry tanpa PII, undang gelombang pertama, metrik validasi (§8) | 10 user beta aktif; hapus akun terbukti menghapus semua schema |
+
+**Estimasi:** ±6 minggu (impor CSV menambah ±3–4 hari di M11) dengan asumsi jam kerja yang sama (§6).
+
+**Belum diputuskan:** penyedia email + domain (dibutuhkan email & password), batas kuota AI per user beta, dan apakah RLS Postgres (P2) dinaikkan sebelum beta.
