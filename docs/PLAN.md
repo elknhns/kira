@@ -125,7 +125,7 @@ Input manual; tidak ada integrasi ke bank atau paylater.
 - **P0** Kategori dengan default lokal: makan, ojol & transportasi, kos/sewa, belanja online, pulsa & internet, kirim ke orang tua, arisan, zakat/sedekah, langganan, kesehatan.
 - **P0** Grafik kekayaan bersih (aset vs utang) + **diagram Sankey arus kas** (pemasukan → kategori → tabungan).
 - **P1** Rasio tabungan, burn rate, "dana darurat cukup untuk berapa bulan".
-- **P1** Import CSV mutasi rekening (masuk beta tertutup, M11; lihat §11).
+- **P1** Import mutasi rekening, CSV + e-statement PDF (masuk beta tertutup, M11; lihat §11).
 
 ### 3.4 Anggaran amplop & aturan otomatis
 - **P0** Amplop virtual dicatat di buku kedua (jurnal alokasi). Aturan yang selalu berlaku: `Belum dialokasikan + Σ amplop = Σ saldo rekening on-budget`. Database meng-enforce-nya dan property test memeriksanya.
@@ -352,7 +352,7 @@ Persiapan yang sudah ikut terbayar di 8 minggu ini: desain mobile-first, engine 
 | Target | **Beta tertutup, lewat undangan** | Pendaftaran publik dibuka setelah stabil |
 | Login | **Google OAuth + email & password + passkey** (Better Auth, sesuai TD §3) | Reset password dan verifikasi email butuh penyedia email + domain pengirim (belum diputuskan) |
 | Input data v1 | **Akun & saldo awal, catat transaksi, amplop & aturan gajian** | Utang, limit kredit & tujuan tetap dari seed/belakangan |
-| Integrasi bank | **Tidak di beta; diganti impor mutasi CSV** | Agregator (Brankas, Brick, Ayoconnect) butuh badan usaha, kontrak & biaya per panggilan; payment gateway (Midtrans, Xendit) hanya untuk menerima pembayaran |
+| Integrasi bank | **Tidak di beta; diganti impor mutasi (CSV + e-statement PDF)** | Agregator (Brankas, Brick, Ayoconnect) butuh badan usaha, kontrak & biaya per panggilan; payment gateway (Midtrans, Xendit) hanya untuk menerima pembayaran |
 
 **Prinsip:** setiap milestone tetap live di produksi, dan fitur yang belum siap disembunyikan untuk user beta (bukan cabang panjang).
 
@@ -360,10 +360,12 @@ Persiapan yang sudah ikut terbayar di 8 minggu ini: desain mobile-first, engine 
 |---|---|---|---|
 | **9** | Auth & isolasi data | Better Auth (Google, email & password, passkey), schema `auth`, plugin JWT → Go memverifikasi lewat JWKS; `user_id` dari token menggantikan `DEMO_USER_ID`; "Coba demo" = token demo hanya-baca; **gerbang undangan** (kode/allowlist); test lintas-user untuk setiap endpoint | User A tidak bisa membaca atau menulis data user B, dibuktikan test; demo tetap jalan tanpa daftar |
 | **10** | Onboarding & akun | Empty state di semua halaman, wizard awal (akun + saldo awal lewat jurnal pembuka), tambah/ubah/arsipkan akun | User baru sampai ke Beranda berisi datanya sendiri dalam < 3 menit |
-| **11** | Catat transaksi + impor CSV | Pemasukan, pengeluaran, transfer; koreksi = jurnal balik; kategori; idempotency key; tambah cepat di HP; daftar + filter. **Impor mutasi CSV** dari bank/e-wallet: pemetaan kolom (disimpan per sumber), pratinjau sebelum masuk, idempotency key dari hash tanggal + nominal + keterangan supaya unggah ulang tidak dobel; file tidak disimpan | Mencatat satu pengeluaran di HP ≤ 10 detik; mutasi sebulan dari satu bank masuk lewat CSV tanpa duplikat |
+| **11** | Catat transaksi + impor mutasi | Pemasukan, pengeluaran, transfer; koreksi = jurnal balik; kategori; idempotency key; tambah cepat di HP; daftar + filter. **Impor mutasi** dari dua sumber yang menghasilkan baris mentah yang sama: **CSV** (pemetaan kolom disimpan per sumber) dan **e-statement PDF** (PDF teks, parser per bank dengan golden test dari contoh yang disamarkan; mulai dari bank yang dipakai user beta). Lalu satu jalur bersama: pratinjau sebelum masuk, idempotency key dari hash tanggal + nominal + keterangan supaya unggah ulang tidak dobel; file tidak disimpan | Mencatat satu pengeluaran di HP ≤ 10 detik; e-statement sebulan dari BCA (PDF) dan BRI (CSV) masuk tanpa duplikat |
 | **12** | Amplop & aturan gajian | Buat/ubah amplop dan aturan; **Run sungguhan** (bukan hanya dry-run) untuk user non-demo; budget bulanan | Gajian pertama user beta teralokasi lewat aturan |
 | **13** | Siap beta | Halaman privasi (UU PDP), **ekspor & hapus semua data**, kuota AI per user, backup/branch Neon, Sentry tanpa PII, undang gelombang pertama, metrik validasi (§8) | 10 user beta aktif; hapus akun terbukti menghapus semua schema |
 
-**Estimasi:** ±6 minggu (impor CSV menambah ±3–4 hari di M11) dengan asumsi jam kerja yang sama (§6).
+**Estimasi:** ±6,5 minggu (impor CSV + PDF menambah ±1 minggu di M11) dengan asumsi jam kerja yang sama (§6).
+
+**Format ekspor yang diketahui (Desember 2026, dari artikel media; cek ulang di aplikasi):** BRI (BRImo) PDF/CSV; BCA (myBCA, KlikBCA) PDF; SeaBank PDF; BNI belum pasti; GoPay & ShopeePay tanpa ekspor resmi, jadi dicatat manual.
 
 **Belum diputuskan:** penyedia email + domain (dibutuhkan email & password), batas kuota AI per user beta, dan apakah RLS Postgres (P2) dinaikkan sebelum beta.
