@@ -37,3 +37,17 @@ SELECT ap.envelope_id, sum(ap.amount)::numeric(19,4) AS amount
  WHERE ae.user_id = @user_id AND ae.source = 'mirror'
    AND ae.entry_date >= @from_date AND ae.entry_date < @to_date
  GROUP BY ap.envelope_id;
+
+-- name: RenameEnvelope :execrows
+UPDATE ledger.envelopes SET name = @name
+ WHERE id = @id AND user_id = @user_id AND archived_at IS NULL AND kind IN ('spending', 'goal');
+
+-- name: ArchiveEnvelope :execrows
+-- Hanya amplop bersaldo nol: saldo yang "hilang" dari daftar akan merusak Σ amplop = Σ on-budget.
+UPDATE ledger.envelopes e SET archived_at = now()
+ WHERE e.id = @id AND e.user_id = @user_id AND e.archived_at IS NULL AND e.kind IN ('spending', 'goal')
+   AND (SELECT coalesce(sum(ap.amount), 0) FROM ledger.allocation_postings ap WHERE ap.envelope_id = e.id) = 0;
+
+-- name: SetEnvelopeOrder :execrows
+UPDATE ledger.envelopes SET sort_order = @sort_order
+ WHERE id = @id AND user_id = @user_id AND archived_at IS NULL AND kind IN ('spending', 'goal');

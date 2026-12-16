@@ -21,6 +21,13 @@ export function formatMonthLong(month: string, locale: AppLocale): string {
   return formatDate(`${month.slice(0, 7)}-01`, locale, { month: "long", year: "numeric" });
 }
 
+/** "2026-12" ± n bulan, tanpa Date (zona waktu tidak ikut campur). */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map((v) => parseInt(v, 10));
+  const total = y * 12 + (m - 1) + delta;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}
+
 /** Tanggal jatuh tempo berikutnya untuk tanggal-dalam-bulan `day`, dihitung dari `today` (YYYY-MM-DD). */
 export function nextDayOfMonth(day: number, today: string): string {
   const t = parse(today);

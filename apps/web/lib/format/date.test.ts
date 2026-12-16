@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatInstantDate, formatMonthLong, nextDayOfMonth } from "./date";
+import { formatDate, formatInstantDate, formatMonthLong, nextDayOfMonth, shiftMonth } from "./date";
 
 describe("formatDate", () => {
   it("does not shift API dates by the viewer's time zone", () => {
@@ -27,5 +27,14 @@ describe("formatInstantDate", () => {
     // 23:30 UTC on 13 Dec is already 14 Dec in Jakarta (UTC+7).
     expect(formatInstantDate("2026-12-13T23:30:00Z", "en")).toBe("Dec 14, 2026");
     expect(formatInstantDate("2026-12-14T06:30:00+07:00", "en")).toBe("Dec 14, 2026");
+  });
+});
+
+describe("shiftMonth", () => {
+  it("melewati batas tahun ke dua arah", () => {
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    expect(shiftMonth("2027-01", -1)).toBe("2026-12");
+    expect(shiftMonth("2026-06", -18)).toBe("2024-12");
+    expect(shiftMonth("2026-06", 0)).toBe("2026-06");
   });
 });

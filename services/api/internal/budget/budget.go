@@ -8,6 +8,8 @@
 //   - Envelopes(month): amplop + saldo + budget bulan itu + arus riil bulan itu,
 //     ditambah Belum dialokasikan dan total rekening on-budget (keduanya harus cocok).
 //   - SetBudget: budget satu amplop spending/goal untuk satu bulan.
+//   - CreateEnvelope (urutan paling bawah) dan ArchiveEnvelope (saldo nol & tidak dipakai
+//     aturan: ErrEnvelopeInUse). Ganti nama, urutan, dan pindah dana langsung lewat ledger.
 //   - Aturan gajian (trigger income_posted): CreateRule, Rules (dengan riwayat run),
 //     Preview (dry-run, tanpa menulis apa pun) dan Run (idempoten per trigger_ref =
 //     id jurnal gaji). Preview dan Run memakai fungsi yang sama (Plan), jadi hasilnya
@@ -57,6 +59,7 @@ type EnvelopeMonth struct {
 
 type MonthView struct {
 	Month         time.Time // tanggal 1
+	UnassignedID  uuid.UUID
 	Unassigned    decimal.Decimal
 	OnBudgetTotal decimal.Decimal // Σ saldo rekening on-budget = Belum dialokasikan + Σ amplop
 	Envelopes     []EnvelopeMonth // spending & goal, urut sort_order
@@ -93,7 +96,7 @@ func (b *Budget) Envelopes(ctx context.Context, user uuid.UUID, month time.Time)
 	}
 	for _, e := range envs {
 		if e.Kind == ledger.EnvelopeUnassigned {
-			view.Unassigned = e.Balance
+			view.UnassignedID, view.Unassigned = e.ID, e.Balance
 			continue
 		}
 		view.Envelopes = append(view.Envelopes, EnvelopeMonth{

@@ -56,6 +56,7 @@ func (f *fixture) doBody(t *testing.T, method, path, token, body string) (int, s
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Idempotency-Key", "iso-"+uuid.NewString()) // endpoint yang tidak memakainya mengabaikan
 	rec := httptest.NewRecorder()
 	f.h.ServeHTTP(rec, req)
 	out, _ := io.ReadAll(rec.Body)
@@ -186,6 +187,23 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 			t.Errorf("B POST %s ke akun A = %d, mau 404: %s", path, code, out)
 		}
 	}
+	// Amplop A: B tidak bisa mengganti nama, mengarsipkan, mengurutkan, memberi budget, atau memindah dananya.
+	env := ids[2]
+	envWrites := []struct{ method, path, body string }{
+		{http.MethodPatch, "/v1/envelopes/" + env, `{"name":"Punya B"}`},
+		{http.MethodPost, "/v1/envelopes/" + env + "/archive", `{}`},
+		{http.MethodPut, "/v1/envelopes/order", `{"ids":["` + env + `"]}`},
+		{http.MethodPut, "/v1/envelopes/" + env + "/budget", `{"month":"2026-12","amount":"1000"}`},
+		{http.MethodPost, "/v1/envelopes/moves", `{"from_envelope_id":"` + env + `","to_envelope_id":"` + uuid.NewString() + `","amount":"1000"}`},
+	}
+	for _, c := range envWrites {
+		if code, out := f.doBody(t, c.method, c.path, userB.String(), c.body); code != http.StatusNotFound {
+			t.Errorf("B %s %s ke amplop A = %d, mau 404: %s", c.method, c.path, code, out)
+		}
+	}
+	if _, body := f.do(t, http.MethodGet, "/v1/envelopes", userA.String()); !strings.Contains(body, "Amplop A") {
+		t.Errorf("amplop A berubah setelah B mencoba menulis: %s", body)
+	}
 	// Dan memang tidak ada yang berubah pada akun A.
 	if _, body := f.do(t, http.MethodGet, "/v1/accounts/"+account.String(), userA.String()); !strings.Contains(body, "Rahasia A") {
 		t.Errorf("akun A berubah setelah B mencoba rename/arsip: %s", body)
@@ -227,6 +245,12 @@ func TestDemoUserIsReadOnly(t *testing.T) {
 		{http.MethodPost, "/v1/entries/" + uuid.NewString() + "/reverse", `{}`},
 		{http.MethodPost, "/v1/categories", `{"name":"X","kind":"expense"}`},
 		{http.MethodPost, "/v1/imports/commit", `{"account_id":"` + account.String() + `","mapping":{},"rows":[]}`},
+		{http.MethodPost, "/v1/envelopes", `{"name":"X","kind":"spending"}`},
+		{http.MethodPatch, "/v1/envelopes/" + uuid.NewString(), `{"name":"X"}`},
+		{http.MethodPost, "/v1/envelopes/" + uuid.NewString() + "/archive", `{}`},
+		{http.MethodPut, "/v1/envelopes/order", `{"ids":[]}`},
+		{http.MethodPut, "/v1/envelopes/" + uuid.NewString() + "/budget", `{}`},
+		{http.MethodPost, "/v1/envelopes/moves", `{}`},
 	}
 	for _, c := range writes {
 		if code, body := f.doBody(t, c.method, c.path, demo, c.body); code != http.StatusForbidden {

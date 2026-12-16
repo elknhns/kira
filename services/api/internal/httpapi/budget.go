@@ -38,7 +38,7 @@ func (s *server) listEnvelopes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := EnvelopeMonthView{
-		Month: openapi_types.Date{Time: v.Month}, Unassigned: v.Unassigned.StringFixed(4),
+		Month: openapi_types.Date{Time: v.Month}, UnassignedId: v.UnassignedID, Unassigned: v.Unassigned.StringFixed(4),
 		OnBudgetTotal: v.OnBudgetTotal.StringFixed(4), Envelopes: make([]EnvelopeMonth, 0, len(v.Envelopes)),
 	}
 	total := decimal.Zero

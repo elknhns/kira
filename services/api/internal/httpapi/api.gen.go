@@ -833,6 +833,15 @@ type EntryRef struct {
 	Id openapi_types.UUID `json:"id"`
 }
 
+// EnvelopeBudget defines model for EnvelopeBudget.
+type EnvelopeBudget struct {
+	// Amount Rupiah, ≥ 0.
+	Amount Money `json:"amount"`
+
+	// Month Example: 2026-12
+	Month string `json:"month"`
+}
+
 // EnvelopeKind defines model for EnvelopeKind.
 type EnvelopeKind string
 
@@ -871,6 +880,32 @@ type EnvelopeMonthView struct {
 	//
 	// Example: 18345678.0000
 	Unassigned Money `json:"unassigned"`
+
+	// UnassignedId Amplop Belum dialokasikan (untuk pindah dana).
+	UnassignedId openapi_types.UUID `json:"unassigned_id"`
+}
+
+// EnvelopeMove defines model for EnvelopeMove.
+type EnvelopeMove struct {
+	// Amount Rupiah, > 0.
+	Amount         Money              `json:"amount"`
+	FromEnvelopeId openapi_types.UUID `json:"from_envelope_id"`
+	ToEnvelopeId   openapi_types.UUID `json:"to_envelope_id"`
+}
+
+// EnvelopeOrder defines model for EnvelopeOrder.
+type EnvelopeOrder struct {
+	Ids []openapi_types.UUID `json:"ids"`
+}
+
+// EnvelopePatch defines model for EnvelopePatch.
+type EnvelopePatch struct {
+	Name string `json:"name"`
+}
+
+// EnvelopeRef defines model for EnvelopeRef.
+type EnvelopeRef struct {
+	Id openapi_types.UUID `json:"id"`
 }
 
 // FeedbackIn defines model for FeedbackIn.
@@ -1255,6 +1290,12 @@ type NewCategory struct {
 	Name string       `json:"name"`
 }
 
+// NewEnvelope defines model for NewEnvelope.
+type NewEnvelope struct {
+	Kind EnvelopeKind `json:"kind"`
+	Name string       `json:"name"`
+}
+
 // NewTransaction defines model for NewTransaction.
 type NewTransaction struct {
 	// AccountId Akun sumber (pengeluaran/transfer) atau tujuan (pemasukan).
@@ -1567,6 +1608,11 @@ type ListEnvelopesParams struct {
 	Month *string `form:"month,omitempty" json:"month,omitempty"`
 }
 
+// MoveEnvelopeFundsParams defines parameters for MoveEnvelopeFunds.
+type MoveEnvelopeFundsParams struct {
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
 // ListNewsParams defines parameters for ListNews.
 type ListNewsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1601,6 +1647,21 @@ type CreateCategoryJSONRequestBody = NewCategory
 
 // RecordTransactionJSONRequestBody defines body for RecordTransaction for application/json ContentType.
 type RecordTransactionJSONRequestBody = NewTransaction
+
+// CreateEnvelopeJSONRequestBody defines body for CreateEnvelope for application/json ContentType.
+type CreateEnvelopeJSONRequestBody = NewEnvelope
+
+// MoveEnvelopeFundsJSONRequestBody defines body for MoveEnvelopeFunds for application/json ContentType.
+type MoveEnvelopeFundsJSONRequestBody = EnvelopeMove
+
+// ReorderEnvelopesJSONRequestBody defines body for ReorderEnvelopes for application/json ContentType.
+type ReorderEnvelopesJSONRequestBody = EnvelopeOrder
+
+// RenameEnvelopeJSONRequestBody defines body for RenameEnvelope for application/json ContentType.
+type RenameEnvelopeJSONRequestBody = EnvelopePatch
+
+// SetEnvelopeBudgetJSONRequestBody defines body for SetEnvelopeBudget for application/json ContentType.
+type SetEnvelopeBudgetJSONRequestBody = EnvelopeBudget
 
 // SubmitFeedbackJSONRequestBody defines body for SubmitFeedback for application/json ContentType.
 type SubmitFeedbackJSONRequestBody = FeedbackIn

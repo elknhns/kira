@@ -345,6 +345,98 @@ export interface paths {
          */
         get: operations["listEnvelopes"];
         put?: never;
+        /**
+         * Buat amplop spending/goal (masuk di urutan paling bawah)
+         * @description Akun demo read-only, 403 DEMO_READ_ONLY.
+         */
+        post: operations["createEnvelope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/envelopes/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Urutkan amplop (id spending/goal milik user, urutan baru dari atas) */
+        put: operations["reorderEnvelopes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/envelopes/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pindahkan dana antar amplop (termasuk dari/ke Belum dialokasikan), idempoten per Idempotency-Key
+         * @description Hanya buku amplop yang berubah; saldo rekening tetap. Saldo asal boleh jadi negatif (jebol).
+         */
+        post: operations["moveEnvelopeFunds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/envelopes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Ganti nama amplop */
+        patch: operations["renameEnvelope"];
+        trace?: never;
+    };
+    "/v1/envelopes/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Arsipkan amplop bersaldo nol (409 ENVELOPE_NOT_EMPTY / ENVELOPE_IN_USE bila tidak bisa) */
+        post: operations["archiveEnvelope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/envelopes/{id}/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Pasang budget satu amplop untuk satu bulan ("0" = hapus rencana) */
+        put: operations["setEnvelopeBudget"];
         post?: never;
         delete?: never;
         options?: never;
@@ -984,12 +1076,45 @@ export interface components {
              * @description Tanggal 1 bulan itu
              */
             month: string;
+            /**
+             * Format: uuid
+             * @description Amplop Belum dialokasikan (untuk pindah dana).
+             */
+            unassigned_id: string;
             unassigned: components["schemas"]["Money"];
             /** @description Σ saldo amplop spending & goal. */
             envelopes_total: components["schemas"]["Money"];
             /** @description Σ saldo rekening on-budget = unassigned + Σ balance amplop. */
             on_budget_total: components["schemas"]["Money"];
             envelopes: components["schemas"]["EnvelopeMonth"][];
+        };
+        NewEnvelope: {
+            name: string;
+            kind: components["schemas"]["EnvelopeKind"];
+        };
+        EnvelopeRef: {
+            /** Format: uuid */
+            id: string;
+        };
+        EnvelopePatch: {
+            name: string;
+        };
+        EnvelopeOrder: {
+            ids: string[];
+        };
+        EnvelopeMove: {
+            /** Format: uuid */
+            from_envelope_id: string;
+            /** Format: uuid */
+            to_envelope_id: string;
+            /** @description Rupiah, > 0. */
+            amount: components["schemas"]["Money"];
+        };
+        EnvelopeBudget: {
+            /** @example 2026-12 */
+            month: string;
+            /** @description Rupiah, ≥ 0. */
+            amount: components["schemas"]["Money"];
         };
         /**
          * @description fund_budgets = isi amplop spending sebesar budget bulan (gajian + month_offset); allocate_fixed = nominal tetap; allocate_pct = persen dari gaji; allocate_rest_pct = persen dari sisa gaji saat aksi rest pertama.
@@ -1818,6 +1943,150 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EnvelopeMonthView"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewEnvelope"];
+            };
+        };
+        responses: {
+            /** @description Dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeRef"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reorderEnvelopes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopeOrder"];
+            };
+        };
+        responses: {
+            /** @description Tersimpan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    moveEnvelopeFunds: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopeMove"];
+            };
+        };
+        responses: {
+            /** @description Dipindahkan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    renameEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopePatch"];
+            };
+        };
+        responses: {
+            /** @description Tersimpan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    archiveEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Diarsipkan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setEnvelopeBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvelopeBudget"];
+            };
+        };
+        responses: {
+            /** @description Tersimpan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

@@ -108,6 +108,12 @@ func Router(d Deps) http.Handler {
 		r.Get("/reports/health", s.financialHealth)
 		r.Get("/reports/cashflow", s.cashflow)
 		r.Get("/envelopes", s.listEnvelopes)
+		r.Post("/envelopes", s.createEnvelope)
+		r.Put("/envelopes/order", s.reorderEnvelopes)
+		r.Post("/envelopes/moves", s.moveEnvelopeFunds)
+		r.Patch("/envelopes/{id}", s.renameEnvelope)
+		r.Post("/envelopes/{id}/archive", s.archiveEnvelope)
+		r.Put("/envelopes/{id}/budget", s.setEnvelopeBudget)
 		r.Get("/rules", s.listRules)
 		r.Post("/rules/{id}/preview", s.previewRule)
 		r.Post("/rules/{id}/run", s.runRule)
@@ -248,6 +254,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan", "")
 	case errors.Is(err, ledger.ErrAccountNotEmpty):
 		writeProblem(w, http.StatusConflict, "ACCOUNT_NOT_EMPTY", "Saldo akun belum nol", "Pindahkan atau habiskan saldonya dulu, lalu arsipkan.")
+	case errors.Is(err, ledger.ErrEnvelopeNotEmpty):
+		writeProblem(w, http.StatusConflict, "ENVELOPE_NOT_EMPTY", "Saldo amplop belum nol", "Pindahkan saldonya ke amplop lain dulu, lalu arsipkan.")
+	case errors.Is(err, budget.ErrEnvelopeInUse):
+		writeProblem(w, http.StatusConflict, "ENVELOPE_IN_USE", "Amplop dipakai aturan gajian", err.Error())
 	case errors.Is(err, ledger.ErrAccountClosed):
 		writeProblem(w, http.StatusConflict, "ACCOUNT_ARCHIVED", "Akun sudah diarsipkan", "")
 	case errors.Is(err, ledger.ErrAlreadyReversed):

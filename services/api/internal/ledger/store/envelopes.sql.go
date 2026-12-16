@@ -29,6 +29,26 @@ func (q *Queries) AllocationEntryByKey(ctx context.Context, arg AllocationEntryB
 	return id, err
 }
 
+const archiveEnvelope = `-- name: ArchiveEnvelope :execrows
+UPDATE ledger.envelopes e SET archived_at = now()
+ WHERE e.id = $1 AND e.user_id = $2 AND e.archived_at IS NULL AND e.kind IN ('spending', 'goal')
+   AND (SELECT coalesce(sum(ap.amount), 0) FROM ledger.allocation_postings ap WHERE ap.envelope_id = e.id) = 0
+`
+
+type ArchiveEnvelopeParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Hanya amplop bersaldo nol: saldo yang "hilang" dari daftar akan merusak Σ amplop = Σ on-budget.
+func (q *Queries) ArchiveEnvelope(ctx context.Context, arg ArchiveEnvelopeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, archiveEnvelope, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createEnvelope = `-- name: CreateEnvelope :one
 INSERT INTO ledger.envelopes (user_id, name, kind, sort_order)
 VALUES ($1, $2, $3, $4)
@@ -195,6 +215,44 @@ type InsertAllocationPostingParams struct {
 func (q *Queries) InsertAllocationPosting(ctx context.Context, arg InsertAllocationPostingParams) error {
 	_, err := q.db.Exec(ctx, insertAllocationPosting, arg.EntryID, arg.EnvelopeID, arg.Amount)
 	return err
+}
+
+const renameEnvelope = `-- name: RenameEnvelope :execrows
+UPDATE ledger.envelopes SET name = $1
+ WHERE id = $2 AND user_id = $3 AND archived_at IS NULL AND kind IN ('spending', 'goal')
+`
+
+type RenameEnvelopeParams struct {
+	Name   string
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) RenameEnvelope(ctx context.Context, arg RenameEnvelopeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renameEnvelope, arg.Name, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setEnvelopeOrder = `-- name: SetEnvelopeOrder :execrows
+UPDATE ledger.envelopes SET sort_order = $1
+ WHERE id = $2 AND user_id = $3 AND archived_at IS NULL AND kind IN ('spending', 'goal')
+`
+
+type SetEnvelopeOrderParams struct {
+	SortOrder int32
+	ID        uuid.UUID
+	UserID    uuid.UUID
+}
+
+func (q *Queries) SetEnvelopeOrder(ctx context.Context, arg SetEnvelopeOrderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setEnvelopeOrder, arg.SortOrder, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const systemEnvelope = `-- name: SystemEnvelope :one

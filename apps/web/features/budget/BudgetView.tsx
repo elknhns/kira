@@ -1,32 +1,58 @@
 import { getTranslations } from "next-intl/server";
 import type { EnvelopeMonth, EnvelopeMonthView, Rule, RuleAction } from "@kira/api-client";
 import { abs, formatMoney, formatPercent, isNegative, type AppLocale } from "@/lib/money";
-import { formatDate, formatMonthLong } from "@/lib/format/date";
+import { formatDate, formatMonthLong, shiftMonth } from "@/lib/format/date";
 import { api, unwrap } from "@/lib/api/server";
+import { getSession } from "@/lib/auth/session";
+import { Link } from "@/i18n/navigation";
 import { Card, ErrorNote, PageTitle, SectionTitle } from "@/components/ui/Card";
 import { Meter } from "@/components/ui/Meter";
 import { ZoneBadge } from "@/components/ui/ZoneBadge";
 import { RulePreviewPanel } from "./RulePreviewPanel";
+import { EnvelopeEditor } from "./EnvelopeEditor";
+import { AddEnvelope } from "./AddEnvelope";
+
+/** Nominal server ("2500000.0000") → rupiah utuh sebagai digit untuk MoneyInput; nol = kosong. */
+const wholeDigits = (amount: string) => amount.split(".")[0].replace(/^-/, "").replace(/^0+$/, "");
+const isZeroAmount = (amount: string) => /^-?0+(\.0+)?$/.test(amount);
+
+/** Data yang dibutuhkan editor amplop; undefined untuk demo (hanya-baca). */
+type EditContext = { month: string; order: string[]; all: { id: string; name: string }[]; unassignedId: string };
 
 /** Halaman Anggaran (TD §11): Belum dialokasikan, aturan gajian + dry-run, amplop termasuk yang jebol. */
-export async function BudgetView({ locale }: { locale: AppLocale }) {
+export async function BudgetView({ locale, month: requested }: { locale: AppLocale; month?: string }) {
   const t = await getTranslations("Budget");
-  let view: EnvelopeMonthView, rules: Rule[];
+  let view: EnvelopeMonthView, rules: Rule[], canEdit: boolean;
   try {
-    [view, { rules }] = await Promise.all([unwrap(api().GET("/v1/envelopes")), unwrap(api().GET("/v1/rules"))]);
+    [view, { rules }, canEdit] = await Promise.all([
+      unwrap(api().GET("/v1/envelopes", { params: { query: requested ? { month: requested } : {} } })),
+      unwrap(api().GET("/v1/rules")),
+      getSession().then(Boolean), // demo (tanpa sesi) hanya-baca: tanpa editor
+    ]);
   } catch {
     return <ErrorNote>{t("loadError")}</ErrorNote>;
   }
   const money = (a: string) => formatMoney(a, "IDR", locale);
   const spending = view.envelopes.filter((e) => e.kind === "spending");
   const goals = view.envelopes.filter((e) => e.kind === "goal");
-  const month = formatMonthLong(view.month.slice(0, 7), locale);
+  const monthKey = view.month.slice(0, 7);
+  const month = formatMonthLong(monthKey, locale);
+  const edit: EditContext | undefined = canEdit
+    ? { month: monthKey, order: [...spending, ...goals].map((e) => e.id), all: view.envelopes.map(({ id, name }) => ({ id, name })), unassignedId: view.unassigned_id }
+    : undefined;
+  const navLink = "flex min-h-11 min-w-11 items-center justify-center rounded-full border border-line px-3 text-sm font-bold hover:bg-surface";
 
   return (
     <>
-      <div>
-        <PageTitle>{t("title")}</PageTitle>
-        <p className="text-sm text-muted">{month}</p>
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <PageTitle>{t("title")}</PageTitle>
+          <p className="text-sm text-muted" aria-live="polite">{month}</p>
+        </div>
+        <nav aria-label={t("monthNav")} className="flex gap-2">
+          <Link href={`/budget?month=${shiftMonth(monthKey, -1)}`} className={navLink} aria-label={t("prevMonth")}>‹</Link>
+          <Link href={`/budget?month=${shiftMonth(monthKey, 1)}`} className={navLink} aria-label={t("nextMonth")}>›</Link>
+        </nav>
       </div>
 
       <section aria-labelledby="unassigned-title" className="flex flex-col gap-3 rounded-hero bg-hero p-6 text-white">
@@ -45,8 +71,9 @@ export async function BudgetView({ locale }: { locale: AppLocale }) {
 
       {rules.map((r) => <RuleCard key={r.id} rule={r} locale={locale} />)}
 
-      <EnvelopeSection title={t("spendingTitle")} envelopes={spending} locale={locale} />
-      <EnvelopeSection title={t("goalsTitle")} envelopes={goals} locale={locale} />
+      <EnvelopeSection title={t("spendingTitle")} envelopes={spending} locale={locale} edit={edit} month={month} />
+      <EnvelopeSection title={t("goalsTitle")} envelopes={goals} locale={locale} edit={edit} month={month} />
+      {canEdit && <AddEnvelope />}
 
       <p className="text-center text-xs text-muted">{t("footnote")}</p>
     </>
@@ -104,7 +131,7 @@ async function RuleCard({ rule, locale }: { rule: Rule; locale: AppLocale }) {
   );
 }
 
-async function EnvelopeSection({ title, envelopes, locale }: { title: string; envelopes: EnvelopeMonth[]; locale: AppLocale }) {
+async function EnvelopeSection({ title, envelopes, locale, edit, month }: { title: string; envelopes: EnvelopeMonth[]; locale: AppLocale; edit?: EditContext; month: string }) {
   const t = await getTranslations("Budget");
   if (envelopes.length === 0) return null;
   const money = (a: string) => formatMoney(a, "IDR", locale);
@@ -130,6 +157,17 @@ async function EnvelopeSection({ title, envelopes, locale }: { title: string; en
                     label={t("usedAria", { spent: money(spent), budget: money(e.budgeted) })} />
                   <p className="tabular text-xs text-muted">{t("usedText", { spent: money(spent), budget: money(e.budgeted) })}</p>
                 </>
+              )}
+              {edit && (
+                <details className="group">
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary">
+                    {t("manage.open", { name: e.name })}
+                  </summary>
+                  <EnvelopeEditor
+                    env={{ id: e.id, name: e.name, kind: e.kind, budgeted: wholeDigits(e.budgeted), isZero: isZeroAmount(e.balance) }}
+                    month={edit.month} monthLabel={month} order={edit.order} unassignedId={edit.unassignedId}
+                    others={edit.all.filter((o) => o.id !== e.id)} />
+                </details>
               )}
             </li>
           );
