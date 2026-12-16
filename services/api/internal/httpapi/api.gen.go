@@ -469,6 +469,7 @@ func (e RuleActionType) Valid() bool {
 const (
 	Custom     RulePreviewBasis = "custom"
 	NextPayday RulePreviewBasis = "next_payday"
+	Recorded   RulePreviewBasis = "recorded"
 )
 
 // Valid indicates whether the value is a known member of the RulePreviewBasis enum.
@@ -477,6 +478,8 @@ func (e RulePreviewBasis) Valid() bool {
 	case Custom:
 		return true
 	case NextPayday:
+		return true
+	case Recorded:
 		return true
 	default:
 		return false
@@ -1377,6 +1380,16 @@ type OnboardingRequestAccountSubtype string
 // OnboardingRequestLocale defines model for OnboardingRequest.Locale.
 type OnboardingRequestLocale string
 
+// PendingIncome defines model for PendingIncome.
+type PendingIncome struct {
+	// Amount Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
+	//
+	// Example: 18345678.0000
+	Amount  Money              `json:"amount"`
+	Date    openapi_types.Date `json:"date"`
+	EntryId openapi_types.UUID `json:"entry_id"`
+}
+
 // PolicyRate defines model for PolicyRate.
 type PolicyRate struct {
 	EffectiveDate openapi_types.Date `json:"effective_date"`
@@ -1422,6 +1435,9 @@ type Rule struct {
 	IncomeAccountName string             `json:"income_account_name"`
 	Name              string             `json:"name"`
 
+	// Pending Gaji 35 hari terakhir di akun pemicu yang belum dijalankan (terbaru dulu). Kosong untuk aturan nonaktif. Gaji lebih lama (mis. dari impor) tidak ditawarkan.
+	Pending []PendingIncome `json:"pending"`
+
 	// Runs Run terbaru dulu (maksimal 6).
 	Runs []RuleRun `json:"runs"`
 }
@@ -1446,8 +1462,34 @@ type RuleAction struct {
 	Type RuleActionType `json:"type"`
 }
 
+// RuleActionInput defines model for RuleActionInput.
+type RuleActionInput struct {
+	// Amount allocate_fixed.
+	Amount *Money `json:"amount,omitempty"`
+
+	// EnvelopeId Wajib kecuali fund_budgets.
+	EnvelopeId *openapi_types.UUID `json:"envelope_id,omitempty"`
+
+	// MonthOffset fund_budgets.
+	MonthOffset *int `json:"month_offset,omitempty"`
+
+	// Pct allocate_pct / allocate_rest_pct, 0 < pct ≤ 100.
+	Pct *string `json:"pct,omitempty"`
+
+	// Type fund_budgets = isi amplop spending sebesar budget bulan (gajian + month_offset); allocate_fixed = nominal tetap; allocate_pct = persen dari gaji; allocate_rest_pct = persen dari sisa gaji saat aksi rest pertama.
+	Type RuleActionType `json:"type"`
+}
+
 // RuleActionType fund_budgets = isi amplop spending sebesar budget bulan (gajian + month_offset); allocate_fixed = nominal tetap; allocate_pct = persen dari gaji; allocate_rest_pct = persen dari sisa gaji saat aksi rest pertama.
 type RuleActionType string
+
+// RuleInput defines model for RuleInput.
+type RuleInput struct {
+	Actions         []RuleActionInput  `json:"actions"`
+	Enabled         bool               `json:"enabled"`
+	IncomeAccountId openapi_types.UUID `json:"income_account_id"`
+	Name            string             `json:"name"`
+}
 
 // RuleList defines model for RuleList.
 type RuleList struct {
@@ -1461,7 +1503,7 @@ type RulePreview struct {
 	// Example: 18345678.0000
 	Allocated Money `json:"allocated"`
 
-	// Basis next_payday = nominal gaji terakhir, satu bulan setelahnya.
+	// Basis next_payday = nominal gaji terakhir, satu bulan setelahnya; recorded = jurnal gaji trigger_ref.
 	Basis RulePreviewBasis   `json:"basis"`
 	Date  openapi_types.Date `json:"date"`
 
@@ -1480,7 +1522,7 @@ type RulePreview struct {
 	Short Money `json:"short"`
 }
 
-// RulePreviewBasis next_payday = nominal gaji terakhir, satu bulan setelahnya.
+// RulePreviewBasis next_payday = nominal gaji terakhir, satu bulan setelahnya; recorded = jurnal gaji trigger_ref.
 type RulePreviewBasis string
 
 // RulePreviewLine defines model for RulePreviewLine.
@@ -1506,6 +1548,9 @@ type RulePreviewRequest struct {
 	//
 	// Example: 18345678.0000
 	Income *Money `json:"income,omitempty"`
+
+	// TriggerRef Dry-run untuk satu jurnal gaji yang sudah tercatat (hasilnya = yang ditulis run). Tidak boleh bersama income/date.
+	TriggerRef *openapi_types.UUID `json:"trigger_ref,omitempty"`
 }
 
 // RuleRun defines model for RuleRun.
@@ -1513,7 +1558,10 @@ type RuleRun struct {
 	// Allocated Nominal desimal sebagai string, maksimal 4 angka di belakang koma.
 	//
 	// Example: 18345678.0000
-	Allocated Money     `json:"allocated"`
+	Allocated Money `json:"allocated"`
+
+	// Attempt 1, lalu 2, 3… bila gaji yang sama dijalankan lagi setelah dibatalkan
+	Attempt   int       `json:"attempt"`
 	CreatedAt time.Time `json:"created_at"`
 
 	// Date Tanggal gaji
@@ -1531,8 +1579,11 @@ type RuleRun struct {
 	Leftover Money `json:"leftover"`
 
 	// Replayed true: run sudah ada sebelumnya; tidak ada yang ditulis ulang
-	Replayed bool          `json:"replayed"`
-	Status   RuleRunStatus `json:"status"`
+	Replayed bool `json:"replayed"`
+
+	// RevertedAt Terisi bila run ini sudah dibatalkan.
+	RevertedAt *time.Time    `json:"reverted_at,omitempty"`
+	Status     RuleRunStatus `json:"status"`
 
 	// TriggerRef ID jurnal gaji
 	TriggerRef string `json:"trigger_ref"`
@@ -1543,6 +1594,9 @@ type RuleRunStatus string
 
 // RuleRunRequest defines model for RuleRunRequest.
 type RuleRunRequest struct {
+	// Skip true: jangan bagi gaji ini (run skipped tanpa alokasi), supaya tidak ditawarkan lagi.
+	Skip *bool `json:"skip,omitempty"`
+
 	// TriggerRef ID jurnal gaji
 	TriggerRef openapi_types.UUID `json:"trigger_ref"`
 }
@@ -1674,6 +1728,12 @@ type PreviewImportJSONRequestBody = ImportPreviewRequest
 
 // CompleteOnboardingJSONRequestBody defines body for CompleteOnboarding for application/json ContentType.
 type CompleteOnboardingJSONRequestBody = OnboardingRequest
+
+// CreateRuleJSONRequestBody defines body for CreateRule for application/json ContentType.
+type CreateRuleJSONRequestBody = RuleInput
+
+// UpdateRuleJSONRequestBody defines body for UpdateRule for application/json ContentType.
+type UpdateRuleJSONRequestBody = RuleInput
 
 // PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
 type PreviewRuleJSONRequestBody = RulePreviewRequest

@@ -195,6 +195,11 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 		{http.MethodPut, "/v1/envelopes/order", `{"ids":["` + env + `"]}`},
 		{http.MethodPut, "/v1/envelopes/" + env + "/budget", `{"month":"2026-12","amount":"1000"}`},
 		{http.MethodPost, "/v1/envelopes/moves", `{"from_envelope_id":"` + env + `","to_envelope_id":"` + uuid.NewString() + `","amount":"1000"}`},
+		{http.MethodPut, "/v1/rules/" + rule.String(), `{"name":"Punya B","income_account_id":"` + ids[1] + `","enabled":true,"actions":[{"type":"fund_budgets","month_offset":0}]}`},
+		{http.MethodPost, "/v1/rules/" + rule.String() + "/runs/" + uuid.NewString() + "/undo", `{}`},
+		{http.MethodPost, "/v1/rules/" + rule.String() + "/preview", `{"trigger_ref":"` + uuid.NewString() + `"}`},
+		// Aturan baru milik B yang menunjuk akun & amplop A: akun A tampak tidak ada.
+		{http.MethodPost, "/v1/rules", `{"name":"B","income_account_id":"` + ids[1] + `","enabled":true,"actions":[{"type":"allocate_pct","envelope_id":"` + env + `","pct":"10"}]}`},
 	}
 	for _, c := range envWrites {
 		if code, out := f.doBody(t, c.method, c.path, userB.String(), c.body); code != http.StatusNotFound {
@@ -203,6 +208,9 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 	}
 	if _, body := f.do(t, http.MethodGet, "/v1/envelopes", userA.String()); !strings.Contains(body, "Amplop A") {
 		t.Errorf("amplop A berubah setelah B mencoba menulis: %s", body)
+	}
+	if _, body := f.do(t, http.MethodGet, "/v1/rules", userA.String()); !strings.Contains(body, "Gajian A") {
+		t.Errorf("aturan A berubah setelah B mencoba menulis: %s", body)
 	}
 	// Dan memang tidak ada yang berubah pada akun A.
 	if _, body := f.do(t, http.MethodGet, "/v1/accounts/"+account.String(), userA.String()); !strings.Contains(body, "Rahasia A") {
@@ -251,6 +259,9 @@ func TestDemoUserIsReadOnly(t *testing.T) {
 		{http.MethodPut, "/v1/envelopes/order", `{"ids":[]}`},
 		{http.MethodPut, "/v1/envelopes/" + uuid.NewString() + "/budget", `{}`},
 		{http.MethodPost, "/v1/envelopes/moves", `{}`},
+		{http.MethodPost, "/v1/rules", `{}`},
+		{http.MethodPut, "/v1/rules/" + rule.String(), `{}`},
+		{http.MethodPost, "/v1/rules/" + rule.String() + "/runs/" + uuid.NewString() + "/undo", `{}`},
 	}
 	for _, c := range writes {
 		if code, body := f.doBody(t, c.method, c.path, demo, c.body); code != http.StatusForbidden {

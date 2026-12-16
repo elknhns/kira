@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import type { EnvelopeMonth, EnvelopeMonthView, Rule, RuleAction } from "@kira/api-client";
+import type { EnvelopeMonth, EnvelopeMonthView, Rule, RuleAction, RulePreview } from "@kira/api-client";
 import { abs, formatMoney, formatPercent, isNegative, type AppLocale } from "@/lib/money";
 import { formatDate, formatMonthLong, shiftMonth } from "@/lib/format/date";
 import { api, unwrap } from "@/lib/api/server";
@@ -11,6 +11,8 @@ import { ZoneBadge } from "@/components/ui/ZoneBadge";
 import { RulePreviewPanel } from "./RulePreviewPanel";
 import { EnvelopeEditor } from "./EnvelopeEditor";
 import { AddEnvelope } from "./AddEnvelope";
+import { PaydayRunPanel, UndoRunButton } from "./PaydayRunPanel";
+import { RuleEditor } from "./RuleEditor";
 
 /** Nominal server ("2500000.0000") → rupiah utuh sebagai digit untuk MoneyInput; nol = kosong. */
 const wholeDigits = (amount: string) => amount.split(".")[0].replace(/^-/, "").replace(/^0+$/, "");
@@ -18,6 +20,20 @@ const isZeroAmount = (amount: string) => /^-?0+(\.0+)?$/.test(amount);
 
 /** Data yang dibutuhkan editor amplop; undefined untuk demo (hanya-baca). */
 type EditContext = { month: string; order: string[]; all: { id: string; name: string }[]; unassignedId: string };
+type Named = { id: string; name: string };
+/** Untuk user bersesi: daftar pilihan editor aturan + dry-run gaji yang menunggu per aturan. */
+type RuleEditContext = { incomeAccounts: Named[]; envelopes: Named[]; due: Map<string, RulePreview> };
+
+/** Dry-run untuk gaji menunggu paling baru di tiap aturan (persis yang akan ditulis Run). */
+async function duePreviews(rules: Rule[]): Promise<Map<string, RulePreview>> {
+  const due = new Map<string, RulePreview>();
+  // `?? []`: saat rilis, web baru bisa sempat bertemu API lama yang belum mengirim `pending`.
+  await Promise.all(rules.filter((r) => (r.pending ?? []).length > 0).map(async (r) => {
+    const { data } = await api().POST("/v1/rules/{id}/preview", { params: { path: { id: r.id } }, body: { trigger_ref: r.pending[0].entry_id } });
+    if (data) due.set(r.id, data);
+  }));
+  return due;
+}
 
 /** Halaman Anggaran (TD §11): Belum dialokasikan, aturan gajian + dry-run, amplop termasuk yang jebol. */
 export async function BudgetView({ locale, month: requested }: { locale: AppLocale; month?: string }) {
@@ -40,6 +56,15 @@ export async function BudgetView({ locale, month: requested }: { locale: AppLoca
   const edit: EditContext | undefined = canEdit
     ? { month: monthKey, order: [...spending, ...goals].map((e) => e.id), all: view.envelopes.map(({ id, name }) => ({ id, name })), unassignedId: view.unassigned_id }
     : undefined;
+  let ruleEdit: RuleEditContext | undefined;
+  if (canEdit) {
+    const [cats, due] = await Promise.all([api().GET("/v1/categories"), duePreviews(rules)]);
+    ruleEdit = {
+      incomeAccounts: (cats.data?.categories ?? []).filter((c) => c.kind === "income").map(({ id, name }) => ({ id, name })),
+      envelopes: view.envelopes.map(({ id, name }) => ({ id, name })),
+      due,
+    };
+  }
   const navLink = "flex min-h-11 min-w-11 items-center justify-center rounded-full border border-line px-3 text-sm font-bold hover:bg-surface";
 
   return (
@@ -69,7 +94,15 @@ export async function BudgetView({ locale, month: requested }: { locale: AppLoca
         </p>
       </section>
 
-      {rules.map((r) => <RuleCard key={r.id} rule={r} locale={locale} />)}
+      {rules.map((r) => <RuleCard key={r.id} rule={r} locale={locale} edit={ruleEdit} />)}
+      {ruleEdit && (
+        <details className="rounded-card bg-surface px-5 py-2">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold text-primary">{t("editor.new")}</summary>
+          <div className="pb-4 pt-2">
+            <RuleEditor rule={null} incomeAccounts={ruleEdit.incomeAccounts} envelopes={ruleEdit.envelopes} />
+          </div>
+        </details>
+      )}
 
       <EnvelopeSection title={t("spendingTitle")} envelopes={spending} locale={locale} edit={edit} month={month} />
       <EnvelopeSection title={t("goalsTitle")} envelopes={goals} locale={locale} edit={edit} month={month} />
@@ -80,10 +113,11 @@ export async function BudgetView({ locale, month: requested }: { locale: AppLoca
   );
 }
 
-async function RuleCard({ rule, locale }: { rule: Rule; locale: AppLocale }) {
+async function RuleCard({ rule, locale, edit }: { rule: Rule; locale: AppLocale; edit?: RuleEditContext }) {
   const t = await getTranslations("Budget");
   const money = (a: string) => formatMoney(a, "IDR", locale);
   const last = rule.runs[0];
+  const due = edit?.due.get(rule.id);
   const describe = (a: RuleAction) => {
     switch (a.type) {
       case "fund_budgets":
@@ -102,7 +136,9 @@ async function RuleCard({ rule, locale }: { rule: Rule; locale: AppLocale }) {
         <p className="text-xs font-bold uppercase tracking-wide text-primary">{t("ruleEyebrow")}</p>
         <SectionTitle id={`rule-${rule.id}`}>{rule.name}</SectionTitle>
         <p className="text-sm text-muted">{t("ruleTrigger", { account: rule.income_account_name })}</p>
+        {!rule.enabled && <ZoneBadge zone="warn" label={t("disabledBadge")} />}
       </div>
+      {due && rule.pending?.[0] && <PaydayRunPanel ruleId={rule.id} entryId={rule.pending[0].entry_id} preview={due} />}
       <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm marker:font-bold marker:text-muted">
         {rule.actions.map((a, i) => <li key={i}>{describe(a)}</li>)}
       </ol>
@@ -110,23 +146,38 @@ async function RuleCard({ rule, locale }: { rule: Rule; locale: AppLocale }) {
         <div className="flex flex-col gap-2 rounded-sm bg-bg p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold">{t("lastRun", { date: formatDate(last.date, locale) })}</p>
-            <ZoneBadge zone="ok" label={t("onceBadge")} />
+            {last.reverted_at ? <ZoneBadge zone="warn" label={t("revertedBadge")} /> : <ZoneBadge zone="ok" label={t("onceBadge")} />}
           </div>
-          <p className="text-sm text-muted">{t("lastRunText", { allocated: money(last.allocated), leftover: money(last.leftover) })}</p>
+          <p className="text-sm text-muted">
+            {last.reverted_at
+              ? t("lastRunReverted", { allocated: money(last.allocated) })
+              : last.status === "skipped"
+                ? t("lastRunSkipped", { income: money(last.income) })
+                : t("lastRunText", { allocated: money(last.allocated), leftover: money(last.leftover) })}
+          </p>
+          {edit && !last.reverted_at && <UndoRunButton ruleId={rule.id} runId={last.id} />}
           <details className="text-sm">
             <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary">{t("history", { count: rule.runs.length })}</summary>
             <ul className="divide-y divide-line">
               {rule.runs.map((run) => (
                 <li key={run.id} className="flex justify-between gap-3 py-1.5">
-                  <span>{formatDate(run.date, locale)}</span>
-                  <span className="tabular">{money(run.allocated)}</span>
+                  <span>{formatDate(run.date, locale)}{run.reverted_at && <span className="text-muted"> · {t("revertedBadge")}</span>}</span>
+                  <span className={`tabular ${run.reverted_at ? "text-muted line-through" : ""}`}>{money(run.allocated)}</span>
                 </li>
               ))}
             </ul>
           </details>
         </div>
       )}
-      <RulePreviewPanel ruleId={rule.id} locale={locale} />
+      <RulePreviewPanel ruleId={rule.id} locale={locale} readOnly={!edit} />
+      {edit && (
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold text-primary">{t("editor.edit")}</summary>
+          <div className="pt-2">
+            <RuleEditor rule={rule} incomeAccounts={edit.incomeAccounts} envelopes={edit.envelopes} />
+          </div>
+        </details>
+      )}
     </Card>
   );
 }

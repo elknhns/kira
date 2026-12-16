@@ -282,6 +282,9 @@ type BudgetRuleRun struct {
 	Status            string
 	Result            []byte
 	CreatedAt         time.Time
+	Attempt           int16
+	RevertedAt        *time.Time
+	ReversalEntryID   uuid.NullUUID
 }
 
 type CreditCreditTerm struct {

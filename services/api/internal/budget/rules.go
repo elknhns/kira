@@ -35,13 +35,17 @@ type Rule struct {
 type Run struct {
 	ID         uuid.UUID
 	TriggerRef string // id jurnal gaji
+	Attempt    int    // 1, lalu 2, 3… setelah run sebelumnya dibatalkan
 	Status     string // posted | skipped
 	Date       time.Time
 	Income     decimal.Decimal
 	Allocated  decimal.Decimal
 	Leftover   decimal.Decimal
+	Lines      []Line
 	CreatedAt  time.Time
-	Replayed   bool // true: run ini sudah ada sebelumnya, tidak ada yang ditulis ulang
+	RevertedAt *time.Time // terisi: alokasinya sudah dibalik (Undo)
+	Replayed   bool       // true: run ini sudah ada sebelumnya, tidak ada yang ditulis ulang
+	allocation uuid.NullUUID
 }
 
 // runResult disimpan di budget.rule_runs.result.
@@ -81,6 +85,37 @@ func (b *Budget) CreateRule(ctx context.Context, user uuid.UUID, name string, in
 		return uuid.Nil, err
 	}
 	return b.q.InsertRule(ctx, store.InsertRuleParams{UserID: user, Name: name, TriggerType: TriggerIncomePosted, TriggerCfg: cfg, Actions: acts})
+}
+
+// UpdateRule mengganti nama, akun pemicu, aksi, dan status aktif aturan. Run lama tidak
+// berubah (hasilnya disimpan per run); hanya run berikutnya yang memakai aksi baru.
+func (b *Budget) UpdateRule(ctx context.Context, user, id uuid.UUID, name string, incomeAccount uuid.UUID, actions []Action, enabled bool) error {
+	if name == "" {
+		return fmt.Errorf("%w: nama wajib diisi", ErrInvalidRule)
+	}
+	if err := b.checkIncomeAccount(ctx, user, incomeAccount); err != nil {
+		return err
+	}
+	kinds, err := b.envelopeKinds(ctx, user)
+	if err != nil {
+		return err
+	}
+	if err := validate(actions, kinds); err != nil {
+		return err
+	}
+	cfg, _ := json.Marshal(triggerCfg{IncomeAccountID: incomeAccount})
+	acts, err := json.Marshal(actions)
+	if err != nil {
+		return err
+	}
+	n, err := b.q.UpdateRule(ctx, store.UpdateRuleParams{ID: id, UserID: user, Name: name, TriggerCfg: cfg, Actions: acts, Enabled: enabled})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ledger.ErrNotFound
+	}
+	return nil
 }
 
 func (b *Budget) checkIncomeAccount(ctx context.Context, user, account uuid.UUID) error {
@@ -135,7 +170,7 @@ func (b *Budget) Rules(ctx context.Context, user uuid.UUID) ([]Rule, error) {
 			return nil, err
 		}
 		for _, rr := range runs {
-			run, err := toRun(rr.ID, rr.TriggerRef, rr.Status, rr.Result, rr.CreatedAt)
+			run, err := toRun(runRow(rr))
 			if err != nil {
 				return nil, err
 			}
@@ -157,16 +192,27 @@ func (b *Budget) rule(ctx context.Context, user, id uuid.UUID) (Rule, error) {
 	return decodeRule(row.ID, row.Name, row.TriggerCfg, row.Actions, row.Enabled)
 }
 
-func toRun(id uuid.UUID, ref, status string, raw []byte, created time.Time) (Run, error) {
+// runRow adalah bentuk bersama baris rule_runs dari semua query (field identik).
+type runRow = store.ActiveRuleRunRow
+
+func toRun(r runRow) (Run, error) {
 	var res runResult
-	if err := json.Unmarshal(raw, &res); err != nil {
+	if err := json.Unmarshal(r.Result, &res); err != nil {
 		return Run{}, err
 	}
 	date, err := time.Parse(time.DateOnly, res.Date)
 	if err != nil {
 		return Run{}, err
 	}
-	return Run{ID: id, TriggerRef: ref, Status: status, Date: date, Income: res.Income, Allocated: res.Allocated, Leftover: res.Leftover, CreatedAt: created}, nil
+	run := Run{
+		ID: r.ID, TriggerRef: r.TriggerRef, Attempt: int(r.Attempt), Status: r.Status, Date: date,
+		Income: res.Income, Allocated: res.Allocated, Leftover: res.Leftover, CreatedAt: r.CreatedAt,
+		RevertedAt: r.RevertedAt, allocation: r.AllocationEntryID, Lines: make([]Line, len(res.Lines)),
+	}
+	for i, l := range res.Lines {
+		run.Lines[i] = Line{Envelope: l.Envelope, Source: l.Source, Requested: l.Requested, Amount: l.Amount}
+	}
+	return run, nil
 }
 
 // incomeEvent adalah satu jurnal pendapatan di akun pemicu.
@@ -240,6 +286,7 @@ type PreviewBasis string
 const (
 	BasisNextPayday PreviewBasis = "next_payday" // gaji terakhir, digeser satu bulan
 	BasisCustom     PreviewBasis = "custom"      // nominal/tanggal dari pemanggil
+	BasisRecorded   PreviewBasis = "recorded"    // satu jurnal gaji yang sudah tercatat (PreviewEntry)
 )
 
 type Preview struct {
@@ -286,18 +333,94 @@ func (b *Budget) Preview(ctx context.Context, user, ruleID uuid.UUID, income *de
 	return pv, nil
 }
 
+// incomeFor mencari jurnal gaji entryID di akun pemicu aturan.
+func (b *Budget) incomeFor(ctx context.Context, user uuid.UUID, r Rule, entryID uuid.UUID) (incomeEvent, error) {
+	evs, err := b.incomes(ctx, user, r.IncomeAccount)
+	if err != nil {
+		return incomeEvent{}, err
+	}
+	for _, ev := range evs {
+		if ev.EntryID == entryID {
+			return ev, nil
+		}
+	}
+	return incomeEvent{}, ErrTriggerNotFound
+}
+
+// PreviewEntry adalah dry-run untuk satu jurnal gaji yang sudah tercatat: hasilnya persis
+// yang akan ditulis Run untuk jurnal yang sama (selama budget & aturan tidak berubah).
+func (b *Budget) PreviewEntry(ctx context.Context, user, ruleID, entryID uuid.UUID) (Preview, error) {
+	r, err := b.rule(ctx, user, ruleID)
+	if err != nil {
+		return Preview{}, err
+	}
+	ev, err := b.incomeFor(ctx, user, r, entryID)
+	if err != nil {
+		return Preview{}, err
+	}
+	budgetsFor, err := b.planner(ctx, user, ev.Date)
+	if err != nil {
+		return Preview{}, err
+	}
+	return Preview{Plan: MakePlan(ev.Amount, ev.Date, r.Actions, budgetsFor), Basis: BasisRecorded, LastIncomeDate: &ev.Date}, nil
+}
+
+// Pending mengembalikan gaji di akun pemicu sejak `since` yang belum punya run aktif, terbaru
+// dulu. Gaji yang lebih lama (mis. dari impor mutasi berbulan-bulan) sengaja tidak ditawarkan.
+func (b *Budget) Pending(ctx context.Context, user uuid.UUID, r Rule, since time.Time) ([]Income, error) {
+	if !r.Enabled {
+		return nil, nil
+	}
+	evs, err := b.incomes(ctx, user, r.IncomeAccount)
+	if err != nil {
+		return nil, err
+	}
+	refs, err := b.q.ActiveRunRefs(ctx, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	done := make(map[string]bool, len(refs))
+	for _, ref := range refs {
+		done[ref] = true
+	}
+	var out []Income
+	for _, ev := range evs {
+		if !ev.Date.Before(since) && !done[ev.EntryID.String()] {
+			out = append(out, Income{EntryID: ev.EntryID, Date: ev.Date, Amount: ev.Amount})
+		}
+	}
+	return out, nil
+}
+
+// Income adalah satu jurnal gaji di akun pemicu.
+type Income struct {
+	EntryID uuid.UUID
+	Date    time.Time
+	Amount  decimal.Decimal
+}
+
 // Run menjalankan aturan untuk satu jurnal gaji (trigger_ref = id jurnal). Idempoten:
-// pemanggilan kedua untuk jurnal yang sama mengembalikan run yang sudah ada (Replayed)
-// tanpa menulis apa pun. Alokasi ledger memakai idempotency key yang sama, jadi run yang
-// terputus di tengah aman diulang.
+// selama ada run aktif untuk jurnal itu, pemanggilan berikutnya mengembalikannya (Replayed)
+// tanpa menulis apa pun. Setelah Undo, Run berikutnya menjadi attempt baru dengan
+// idempotency key ledger yang baru juga, jadi run yang terputus di tengah tetap aman diulang.
 func (b *Budget) Run(ctx context.Context, user, ruleID, entryID uuid.UUID) (Run, error) {
+	return b.run(ctx, user, ruleID, entryID, false)
+}
+
+// Skip mencatat bahwa user memilih tidak membagi gaji ini (status skipped, tanpa alokasi),
+// supaya tidak terus ditawarkan. Sama idempotennya dengan Run, dan bisa di-Undo.
+func (b *Budget) Skip(ctx context.Context, user, ruleID, entryID uuid.UUID) (Run, error) {
+	return b.run(ctx, user, ruleID, entryID, true)
+}
+
+func (b *Budget) run(ctx context.Context, user, ruleID, entryID uuid.UUID, skip bool) (Run, error) {
 	r, err := b.rule(ctx, user, ruleID)
 	if err != nil {
 		return Run{}, err
 	}
 	ref := entryID.String()
-	if existing, err := b.q.RuleRunByRef(ctx, store.RuleRunByRefParams{RuleID: r.ID, TriggerRef: ref}); err == nil {
-		run, err := toRun(existing.ID, existing.TriggerRef, existing.Status, existing.Result, existing.CreatedAt)
+	if existing, err := b.q.ActiveRuleRun(ctx, store.ActiveRuleRunParams{RuleID: r.ID, TriggerRef: ref}); err == nil {
+		run, err := toRun(existing)
 		run.Replayed = true
 		return run, err
 	} else if !errors.Is(err, pgx.ErrNoRows) {
@@ -306,26 +429,23 @@ func (b *Budget) Run(ctx context.Context, user, ruleID, entryID uuid.UUID) (Run,
 	if !r.Enabled {
 		return Run{}, fmt.Errorf("%w: aturan nonaktif", ErrInvalidRule)
 	}
-
-	evs, err := b.incomes(ctx, user, r.IncomeAccount)
+	ev, err := b.incomeFor(ctx, user, r, entryID)
 	if err != nil {
 		return Run{}, err
 	}
-	var ev *incomeEvent
-	for i := range evs {
-		if evs[i].EntryID == entryID {
-			ev = &evs[i]
-			break
-		}
+	last, err := b.q.LastAttempt(ctx, store.LastAttemptParams{RuleID: r.ID, TriggerRef: ref})
+	if err != nil {
+		return Run{}, err
 	}
-	if ev == nil {
-		return Run{}, ErrTriggerNotFound
-	}
+	attempt := last + 1
 	budgetsFor, err := b.planner(ctx, user, ev.Date)
 	if err != nil {
 		return Run{}, err
 	}
 	plan := MakePlan(ev.Amount, ev.Date, r.Actions, budgetsFor)
+	if skip {
+		plan = Plan{Income: ev.Amount, Date: ev.Date, Lines: []Line{}, Leftover: ev.Amount}
+	}
 
 	status := "skipped"
 	var allocID uuid.NullUUID
@@ -336,7 +456,11 @@ func (b *Budget) Run(ctx context.Context, user, ruleID, entryID uuid.UUID) (Run,
 				allocs = append(allocs, ledger.Allocation{Envelope: l.Envelope, Amount: l.Amount})
 			}
 		}
-		id, err := b.ledger.AllocateFromUnassigned(ctx, user, ev.Date, "rule:"+r.ID.String()+":"+ref, allocs)
+		key := "rule:" + r.ID.String() + ":" + ref
+		if attempt > 1 {
+			key = fmt.Sprintf("%s:%d", key, attempt)
+		}
+		id, err := b.ledger.AllocateFromUnassigned(ctx, user, ev.Date, key, allocs)
 		if err != nil {
 			return Run{}, err
 		}
@@ -351,13 +475,51 @@ func (b *Budget) Run(ctx context.Context, user, ruleID, entryID uuid.UUID) (Run,
 	if err != nil {
 		return Run{}, err
 	}
-	row, err := b.q.InsertRuleRun(ctx, store.InsertRuleRunParams{RuleID: r.ID, TriggerRef: ref, AllocationEntryID: allocID, Status: status, Result: raw})
+	row, err := b.q.InsertRuleRun(ctx, store.InsertRuleRunParams{RuleID: r.ID, TriggerRef: ref, Attempt: attempt, AllocationEntryID: allocID, Status: status, Result: raw})
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Run lain untuk jurnal yang sama menang duluan; alokasinya sama karena idempotency key ledger.
-		return b.Run(ctx, user, ruleID, entryID)
+		return b.run(ctx, user, ruleID, entryID, skip)
 	}
 	if err != nil {
 		return Run{}, err
 	}
-	return toRun(row.ID, row.TriggerRef, row.Status, row.Result, row.CreatedAt)
+	return toRun(runRow(row))
+}
+
+// Undo membatalkan satu run: alokasinya dibalik dengan jurnal amplop baru (riwayat tetap utuh)
+// dan run ditandai dibatalkan, sehingga gaji yang sama boleh dijalankan lagi. Idempoten:
+// membatalkan run yang sudah dibatalkan mengembalikannya apa adanya.
+func (b *Budget) Undo(ctx context.Context, user, ruleID, runID uuid.UUID, today time.Time) (Run, error) {
+	r, err := b.rule(ctx, user, ruleID)
+	if err != nil {
+		return Run{}, err
+	}
+	row, err := b.q.RuleRunByID(ctx, store.RuleRunByIDParams{ID: runID, RuleID: r.ID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Run{}, ledger.ErrNotFound
+	}
+	if err != nil {
+		return Run{}, err
+	}
+	run, err := toRun(runRow(row))
+	if err != nil || run.RevertedAt != nil {
+		return run, err
+	}
+	var reversal uuid.NullUUID
+	if run.allocation.Valid {
+		id, err := b.ledger.ReverseAllocation(ctx, user, run.allocation.UUID, today, "undo:"+run.ID.String())
+		if err != nil {
+			return Run{}, err
+		}
+		reversal = uuid.NullUUID{UUID: id, Valid: true}
+	}
+	marked, err := b.q.MarkRuleRunReverted(ctx, store.MarkRuleRunRevertedParams{ID: run.ID, ReversalEntryID: reversal})
+	if errors.Is(err, pgx.ErrNoRows) {
+		// Undo lain menang duluan; jurnal baliknya sama karena idempotency key ledger.
+		return b.Undo(ctx, user, ruleID, runID, today)
+	}
+	if err != nil {
+		return Run{}, err
+	}
+	return toRun(runRow(marked))
 }

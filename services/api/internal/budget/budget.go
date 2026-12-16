@@ -10,10 +10,14 @@
 //   - SetBudget: budget satu amplop spending/goal untuk satu bulan.
 //   - CreateEnvelope (urutan paling bawah) dan ArchiveEnvelope (saldo nol & tidak dipakai
 //     aturan: ErrEnvelopeInUse). Ganti nama, urutan, dan pindah dana langsung lewat ledger.
-//   - Aturan gajian (trigger income_posted): CreateRule, Rules (dengan riwayat run),
-//     Preview (dry-run, tanpa menulis apa pun) dan Run (idempoten per trigger_ref =
-//     id jurnal gaji). Preview dan Run memakai fungsi yang sama (Plan), jadi hasilnya
-//     tidak bisa berbeda untuk gaji yang sama.
+//   - Aturan gajian (trigger income_posted): CreateRule, UpdateRule, Rules (dengan riwayat
+//     run), Pending (gaji sejak tanggal tertentu yang belum dijalankan), Preview/PreviewEntry
+//     (dry-run, tanpa menulis apa pun) dan Run (idempoten per trigger_ref = id jurnal gaji).
+//     Preview dan Run memakai fungsi yang sama (MakePlan), jadi hasilnya tidak bisa berbeda
+//     untuk gaji yang sama. Run tidak pernah otomatis: user mengonfirmasi dari dry-run.
+//   - Undo membalik alokasi run lewat ledger.ReverseAllocation (jurnal amplop baru, append-only)
+//     dan menandai run reverted_at; gaji yang sama boleh di-Run lagi sebagai attempt berikutnya.
+//     Satu run aktif per gaji dijaga indeks unik parsial rule_runs_one_active.
 //   - Pembulatan: setiap alokasi dibulatkan ke bawah ke rupiah utuh; sisa pecahan dan
 //     sisa yang tidak terbagi tetap di Belum dialokasikan.
 //   - Error: ErrInvalidRule, ErrTriggerNotFound; ledger.ErrNotFound untuk amplop/aturan

@@ -1,6 +1,6 @@
 "use server";
 
-import type { RulePreview } from "@kira/api-client";
+import type { RuleInput, RulePreview, RuleRun } from "@kira/api-client";
 import { api, unwrap } from "@/lib/api/server";
 
 export type PreviewResult = { ok: true; preview: RulePreview } | { ok: false; code: string };
@@ -75,4 +75,30 @@ export async function moveFunds(from: string, to: string, amount: string, key: s
     params: { header: { "Idempotency-Key": key } },
     body: { from_envelope_id: from, to_envelope_id: to, amount },
   }));
+}
+
+export type RunResult = { ok: true; run: RuleRun } | { ok: false; code: string };
+
+/** Jalankan aturan untuk satu gaji yang sudah tercatat (skip: catat "tidak dibagi"). Idempoten per gaji di Go. */
+export async function runRule(ruleId: string, entryId: string, skip = false): Promise<RunResult> {
+  if (!UUID.test(ruleId) || !UUID.test(entryId)) return { ok: false, code: "INVALID_REQUEST" };
+  try {
+    const run = await unwrap(api().POST("/v1/rules/{id}/run", { params: { path: { id: ruleId } }, body: { trigger_ref: entryId, skip } }));
+    return { ok: true, run };
+  } catch (e) {
+    return { ok: false, code: (e as { code?: string }).code ?? "UNKNOWN" };
+  }
+}
+
+/** Batalkan run: Go membalik alokasinya dengan jurnal amplop baru (riwayat tetap utuh). */
+export async function undoRun(ruleId: string, runId: string): Promise<ActionResult> {
+  if (!UUID.test(ruleId) || !UUID.test(runId)) return { ok: false, code: "INVALID_REQUEST" };
+  return result(api().POST("/v1/rules/{id}/runs/{run_id}/undo", { params: { path: { id: ruleId, run_id: runId } } }));
+}
+
+/** Buat (id null) atau ganti aturan. Validasi amplop & persen ada di Go. */
+export async function saveRule(id: string | null, input: RuleInput): Promise<ActionResult> {
+  if (id !== null && !UUID.test(id)) return { ok: false, code: "INVALID_REQUEST" };
+  if (id === null) return result(api().POST("/v1/rules", { body: input }));
+  return result(api().PUT("/v1/rules/{id}", { params: { path: { id } }, body: input }));
 }

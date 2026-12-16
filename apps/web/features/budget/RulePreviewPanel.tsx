@@ -8,11 +8,11 @@ import { formatMoney, type AppLocale } from "@/lib/money";
 import { previewRule } from "./actions";
 
 /**
- * Dry-run aturan gajian (TD §10.3): tampilkan pembagian tanpa menulis apa pun. Tombol
- * "Jalankan" sengaja nonaktif karena akun demo hanya-baca; API-nya ada (POST /rules/{id}/run)
- * dan idempoten per jurnal gaji.
+ * Dry-run gajian berikutnya (TD §10.3): tampilkan pembagian tanpa menulis apa pun. Gaji yang
+ * belum ada tidak bisa dijalankan; untuk user bersesi, gaji yang sudah tercatat muncul di
+ * PaydayRunPanel. Untuk demo, tombol "Jalankan" tampil nonaktif sebagai penjelasan.
  */
-export function RulePreviewPanel({ ruleId, locale }: { ruleId: string; locale: AppLocale }) {
+export function RulePreviewPanel({ ruleId, locale, readOnly }: { ruleId: string; locale: AppLocale; readOnly: boolean }) {
   const t = useTranslations("Budget");
   const [preview, setPreview] = useState<RulePreview | null>(null);
   const [error, setError] = useState(false);
@@ -93,13 +93,17 @@ export function RulePreviewPanel({ ruleId, locale }: { ruleId: string; locale: A
             </div>
           </form>
 
-          <div className="flex flex-col gap-1.5 border-t border-line pt-3">
-            <button type="button" disabled aria-describedby={`${inputId}-ro`}
-              className="min-h-12 rounded-full bg-line px-5 font-bold text-muted">
-              {t("runButton")}
-            </button>
-            <p id={`${inputId}-ro`} className="text-xs leading-relaxed text-muted">{t("readOnlyNote")}</p>
-          </div>
+          {readOnly ? (
+            <div className="flex flex-col gap-1.5 border-t border-line pt-3">
+              <button type="button" disabled aria-describedby={`${inputId}-ro`}
+                className="min-h-12 rounded-full bg-line px-5 font-bold text-muted">
+                {t("runButton")}
+              </button>
+              <p id={`${inputId}-ro`} className="text-xs leading-relaxed text-muted">{t("readOnlyNote")}</p>
+            </div>
+          ) : (
+            <p className="border-t border-line pt-3 text-xs leading-relaxed text-muted">{t("futureNote")}</p>
+          )}
         </section>
       )}
     </div>

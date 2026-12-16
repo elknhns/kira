@@ -29,6 +29,44 @@ func (q *Queries) AllocationEntryByKey(ctx context.Context, arg AllocationEntryB
 	return id, err
 }
 
+const allocationPostingsForEntry = `-- name: AllocationPostingsForEntry :many
+SELECT ap.envelope_id, ap.amount
+  FROM ledger.allocation_postings ap
+  JOIN ledger.allocation_entries ae ON ae.id = ap.entry_id
+ WHERE ae.id = $1 AND ae.user_id = $2
+ ORDER BY ap.id
+`
+
+type AllocationPostingsForEntryParams struct {
+	EntryID uuid.UUID
+	UserID  uuid.UUID
+}
+
+type AllocationPostingsForEntryRow struct {
+	EnvelopeID uuid.UUID
+	Amount     decimal.Decimal
+}
+
+func (q *Queries) AllocationPostingsForEntry(ctx context.Context, arg AllocationPostingsForEntryParams) ([]AllocationPostingsForEntryRow, error) {
+	rows, err := q.db.Query(ctx, allocationPostingsForEntry, arg.EntryID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AllocationPostingsForEntryRow
+	for rows.Next() {
+		var i AllocationPostingsForEntryRow
+		if err := rows.Scan(&i.EnvelopeID, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const archiveEnvelope = `-- name: ArchiveEnvelope :execrows
 UPDATE ledger.envelopes e SET archived_at = now()
  WHERE e.id = $1 AND e.user_id = $2 AND e.archived_at IS NULL AND e.kind IN ('spending', 'goal')

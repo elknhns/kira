@@ -13,6 +13,71 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const activeRuleRun = `-- name: ActiveRuleRun :one
+SELECT id, rule_id, trigger_ref, attempt, allocation_entry_id, status, result, created_at, reverted_at
+  FROM budget.rule_runs
+ WHERE rule_id = $1 AND trigger_ref = $2 AND reverted_at IS NULL
+`
+
+type ActiveRuleRunParams struct {
+	RuleID     uuid.UUID
+	TriggerRef string
+}
+
+type ActiveRuleRunRow struct {
+	ID                uuid.UUID
+	RuleID            uuid.UUID
+	TriggerRef        string
+	Attempt           int16
+	AllocationEntryID uuid.NullUUID
+	Status            string
+	Result            []byte
+	CreatedAt         time.Time
+	RevertedAt        *time.Time
+}
+
+func (q *Queries) ActiveRuleRun(ctx context.Context, arg ActiveRuleRunParams) (ActiveRuleRunRow, error) {
+	row := q.db.QueryRow(ctx, activeRuleRun, arg.RuleID, arg.TriggerRef)
+	var i ActiveRuleRunRow
+	err := row.Scan(
+		&i.ID,
+		&i.RuleID,
+		&i.TriggerRef,
+		&i.Attempt,
+		&i.AllocationEntryID,
+		&i.Status,
+		&i.Result,
+		&i.CreatedAt,
+		&i.RevertedAt,
+	)
+	return i, err
+}
+
+const activeRunRefs = `-- name: ActiveRunRefs :many
+SELECT trigger_ref FROM budget.rule_runs WHERE rule_id = $1 AND reverted_at IS NULL
+`
+
+// trigger_ref gaji yang sudah punya run aktif, untuk menghitung gaji yang menunggu.
+func (q *Queries) ActiveRunRefs(ctx context.Context, ruleID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, activeRunRefs, ruleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var trigger_ref string
+		if err := rows.Scan(&trigger_ref); err != nil {
+			return nil, err
+		}
+		items = append(items, trigger_ref)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const budgetsForMonth = `-- name: BudgetsForMonth :many
 SELECT b.envelope_id, b.budgeted
   FROM budget.envelope_budgets b
@@ -78,34 +143,40 @@ func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) (uuid.UU
 }
 
 const insertRuleRun = `-- name: InsertRuleRun :one
-INSERT INTO budget.rule_runs (rule_id, trigger_ref, allocation_entry_id, status, result)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (rule_id, trigger_ref) DO NOTHING
-RETURNING id, rule_id, trigger_ref, status, result, created_at
+INSERT INTO budget.rule_runs (rule_id, trigger_ref, attempt, allocation_entry_id, status, result)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (rule_id, trigger_ref) WHERE reverted_at IS NULL DO NOTHING
+RETURNING id, rule_id, trigger_ref, attempt, allocation_entry_id, status, result, created_at, reverted_at
 `
 
 type InsertRuleRunParams struct {
 	RuleID            uuid.UUID
 	TriggerRef        string
+	Attempt           int16
 	AllocationEntryID uuid.NullUUID
 	Status            string
 	Result            []byte
 }
 
 type InsertRuleRunRow struct {
-	ID         uuid.UUID
-	RuleID     uuid.UUID
-	TriggerRef string
-	Status     string
-	Result     []byte
-	CreatedAt  time.Time
+	ID                uuid.UUID
+	RuleID            uuid.UUID
+	TriggerRef        string
+	Attempt           int16
+	AllocationEntryID uuid.NullUUID
+	Status            string
+	Result            []byte
+	CreatedAt         time.Time
+	RevertedAt        *time.Time
 }
 
-// Exactly-once: UNIQUE (rule_id, trigger_ref). Konflik → tidak ada baris (pakai RuleRunByRef).
+// Satu run aktif per gaji: indeks unik parsial rule_runs_one_active. Konflik → tidak ada baris
+// (pakai ActiveRuleRun). Run yang dibatalkan tidak menghalangi attempt berikutnya.
 func (q *Queries) InsertRuleRun(ctx context.Context, arg InsertRuleRunParams) (InsertRuleRunRow, error) {
 	row := q.db.QueryRow(ctx, insertRuleRun,
 		arg.RuleID,
 		arg.TriggerRef,
+		arg.Attempt,
 		arg.AllocationEntryID,
 		arg.Status,
 		arg.Result,
@@ -115,15 +186,77 @@ func (q *Queries) InsertRuleRun(ctx context.Context, arg InsertRuleRunParams) (I
 		&i.ID,
 		&i.RuleID,
 		&i.TriggerRef,
+		&i.Attempt,
+		&i.AllocationEntryID,
 		&i.Status,
 		&i.Result,
 		&i.CreatedAt,
+		&i.RevertedAt,
+	)
+	return i, err
+}
+
+const lastAttempt = `-- name: LastAttempt :one
+SELECT coalesce(max(attempt), 0)::smallint AS attempt
+  FROM budget.rule_runs
+ WHERE rule_id = $1 AND trigger_ref = $2
+`
+
+type LastAttemptParams struct {
+	RuleID     uuid.UUID
+	TriggerRef string
+}
+
+func (q *Queries) LastAttempt(ctx context.Context, arg LastAttemptParams) (int16, error) {
+	row := q.db.QueryRow(ctx, lastAttempt, arg.RuleID, arg.TriggerRef)
+	var attempt int16
+	err := row.Scan(&attempt)
+	return attempt, err
+}
+
+const markRuleRunReverted = `-- name: MarkRuleRunReverted :one
+UPDATE budget.rule_runs
+   SET reverted_at = now(), reversal_entry_id = $1
+ WHERE id = $2 AND reverted_at IS NULL
+RETURNING id, rule_id, trigger_ref, attempt, allocation_entry_id, status, result, created_at, reverted_at
+`
+
+type MarkRuleRunRevertedParams struct {
+	ReversalEntryID uuid.NullUUID
+	ID              uuid.UUID
+}
+
+type MarkRuleRunRevertedRow struct {
+	ID                uuid.UUID
+	RuleID            uuid.UUID
+	TriggerRef        string
+	Attempt           int16
+	AllocationEntryID uuid.NullUUID
+	Status            string
+	Result            []byte
+	CreatedAt         time.Time
+	RevertedAt        *time.Time
+}
+
+func (q *Queries) MarkRuleRunReverted(ctx context.Context, arg MarkRuleRunRevertedParams) (MarkRuleRunRevertedRow, error) {
+	row := q.db.QueryRow(ctx, markRuleRunReverted, arg.ReversalEntryID, arg.ID)
+	var i MarkRuleRunRevertedRow
+	err := row.Scan(
+		&i.ID,
+		&i.RuleID,
+		&i.TriggerRef,
+		&i.Attempt,
+		&i.AllocationEntryID,
+		&i.Status,
+		&i.Result,
+		&i.CreatedAt,
+		&i.RevertedAt,
 	)
 	return i, err
 }
 
 const recentRuleRuns = `-- name: RecentRuleRuns :many
-SELECT id, rule_id, trigger_ref, status, result, created_at
+SELECT id, rule_id, trigger_ref, attempt, allocation_entry_id, status, result, created_at, reverted_at
   FROM budget.rule_runs
  WHERE rule_id = $1
  ORDER BY created_at DESC, id
@@ -136,12 +269,15 @@ type RecentRuleRunsParams struct {
 }
 
 type RecentRuleRunsRow struct {
-	ID         uuid.UUID
-	RuleID     uuid.UUID
-	TriggerRef string
-	Status     string
-	Result     []byte
-	CreatedAt  time.Time
+	ID                uuid.UUID
+	RuleID            uuid.UUID
+	TriggerRef        string
+	Attempt           int16
+	AllocationEntryID uuid.NullUUID
+	Status            string
+	Result            []byte
+	CreatedAt         time.Time
+	RevertedAt        *time.Time
 }
 
 func (q *Queries) RecentRuleRuns(ctx context.Context, arg RecentRuleRunsParams) ([]RecentRuleRunsRow, error) {
@@ -157,9 +293,12 @@ func (q *Queries) RecentRuleRuns(ctx context.Context, arg RecentRuleRunsParams) 
 			&i.ID,
 			&i.RuleID,
 			&i.TriggerRef,
+			&i.Attempt,
+			&i.AllocationEntryID,
 			&i.Status,
 			&i.Result,
 			&i.CreatedAt,
+			&i.RevertedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -205,36 +344,42 @@ func (q *Queries) RuleByID(ctx context.Context, arg RuleByIDParams) (RuleByIDRow
 	return i, err
 }
 
-const ruleRunByRef = `-- name: RuleRunByRef :one
-SELECT id, rule_id, trigger_ref, status, result, created_at
+const ruleRunByID = `-- name: RuleRunByID :one
+SELECT id, rule_id, trigger_ref, attempt, allocation_entry_id, status, result, created_at, reverted_at
   FROM budget.rule_runs
- WHERE rule_id = $1 AND trigger_ref = $2
+ WHERE id = $1 AND rule_id = $2
 `
 
-type RuleRunByRefParams struct {
-	RuleID     uuid.UUID
-	TriggerRef string
+type RuleRunByIDParams struct {
+	ID     uuid.UUID
+	RuleID uuid.UUID
 }
 
-type RuleRunByRefRow struct {
-	ID         uuid.UUID
-	RuleID     uuid.UUID
-	TriggerRef string
-	Status     string
-	Result     []byte
-	CreatedAt  time.Time
+type RuleRunByIDRow struct {
+	ID                uuid.UUID
+	RuleID            uuid.UUID
+	TriggerRef        string
+	Attempt           int16
+	AllocationEntryID uuid.NullUUID
+	Status            string
+	Result            []byte
+	CreatedAt         time.Time
+	RevertedAt        *time.Time
 }
 
-func (q *Queries) RuleRunByRef(ctx context.Context, arg RuleRunByRefParams) (RuleRunByRefRow, error) {
-	row := q.db.QueryRow(ctx, ruleRunByRef, arg.RuleID, arg.TriggerRef)
-	var i RuleRunByRefRow
+func (q *Queries) RuleRunByID(ctx context.Context, arg RuleRunByIDParams) (RuleRunByIDRow, error) {
+	row := q.db.QueryRow(ctx, ruleRunByID, arg.ID, arg.RuleID)
+	var i RuleRunByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.RuleID,
 		&i.TriggerRef,
+		&i.Attempt,
+		&i.AllocationEntryID,
 		&i.Status,
 		&i.Result,
 		&i.CreatedAt,
+		&i.RevertedAt,
 	)
 	return i, err
 }
@@ -280,6 +425,36 @@ func (q *Queries) RulesForUser(ctx context.Context, userID uuid.UUID) ([]RulesFo
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateRule = `-- name: UpdateRule :execrows
+UPDATE budget.rules
+   SET name = $1, trigger_cfg = $2, actions = $3, enabled = $4
+ WHERE id = $5 AND user_id = $6
+`
+
+type UpdateRuleParams struct {
+	Name       string
+	TriggerCfg []byte
+	Actions    []byte
+	Enabled    bool
+	ID         uuid.UUID
+	UserID     uuid.UUID
+}
+
+func (q *Queries) UpdateRule(ctx context.Context, arg UpdateRuleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateRule,
+		arg.Name,
+		arg.TriggerCfg,
+		arg.Actions,
+		arg.Enabled,
+		arg.ID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const upsertBudget = `-- name: UpsertBudget :exec

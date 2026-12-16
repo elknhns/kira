@@ -439,13 +439,60 @@ paths:
   /v1/rules:
     get:
       operationId: listRules
-      summary: Aturan gajian beserta riwayat run terbaru
+      summary: Aturan gajian beserta riwayat run terbaru dan gaji yang menunggu dijalankan
       responses:
         "200":
           description: OK
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RuleList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createRule
+      summary: Buat aturan gajian (pemicu = akun pendapatan milik user)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleInput" }
+      responses:
+        "201":
+          description: Dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnvelopeRef" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{id}:
+    put:
+      operationId: updateRule
+      summary: Ganti nama, akun pemicu, aksi, dan status aktif aturan
+      description: Run lama tidak berubah; hanya run berikutnya yang memakai aksi baru.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleInput" }
+      responses:
+        "204": { description: Tersimpan }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/rules/{id}/runs/{run_id}/undo:
+    post:
+      operationId: undoRuleRun
+      summary: Batalkan satu run (jurnal balik di buku amplop; idempoten)
+      description: >-
+        Alokasi run dibalik dengan jurnal amplop baru; riwayat tetap utuh. Gaji yang sama lalu
+        boleh dijalankan lagi (attempt berikutnya). Akun demo read-only: 403 DEMO_READ_ONLY.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleRun" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/rules/{id}/preview:
     post:
@@ -1206,7 +1253,7 @@ components:
         month_offset: { type: integer }
     RuleRun:
       type: object
-      required: [id, trigger_ref, status, date, income, allocated, leftover, created_at, replayed]
+      required: [id, trigger_ref, status, date, income, allocated, leftover, created_at, replayed, attempt]
       properties:
         id: { type: string, format: uuid }
         trigger_ref: { type: string, description: ID jurnal gaji }
@@ -1217,9 +1264,11 @@ components:
         leftover: { $ref: "#/components/schemas/Money" }
         created_at: { type: string, format: date-time }
         replayed: { type: boolean, description: "true: run sudah ada sebelumnya; tidak ada yang ditulis ulang" }
+        attempt: { type: integer, description: "1, lalu 2, 3… bila gaji yang sama dijalankan lagi setelah dibatalkan" }
+        reverted_at: { type: string, format: date-time, description: Terisi bila run ini sudah dibatalkan. }
     Rule:
       type: object
-      required: [id, name, income_account_id, income_account_name, actions, enabled, runs]
+      required: [id, name, income_account_id, income_account_name, actions, enabled, runs, pending]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -1233,6 +1282,42 @@ components:
           type: array
           description: Run terbaru dulu (maksimal 6).
           items: { $ref: "#/components/schemas/RuleRun" }
+        pending:
+          type: array
+          description: >-
+            Gaji 35 hari terakhir di akun pemicu yang belum dijalankan (terbaru dulu). Kosong
+            untuk aturan nonaktif. Gaji lebih lama (mis. dari impor) tidak ditawarkan.
+          items: { $ref: "#/components/schemas/PendingIncome" }
+    PendingIncome:
+      type: object
+      required: [entry_id, date, amount]
+      properties:
+        entry_id: { type: string, format: uuid }
+        date: { type: string, format: date }
+        amount: { $ref: "#/components/schemas/Money" }
+    RuleActionInput:
+      type: object
+      required: [type]
+      properties:
+        type: { $ref: "#/components/schemas/RuleActionType" }
+        envelope_id: { type: string, format: uuid, description: Wajib kecuali fund_budgets. }
+        amount:
+          allOf: [{ $ref: "#/components/schemas/Money" }]
+          description: allocate_fixed.
+        pct: { type: string, pattern: '^\d{1,3}(\.\d{1,2})?$', description: 'allocate_pct / allocate_rest_pct, 0 < pct ≤ 100.' }
+        month_offset: { type: integer, minimum: 0, maximum: 1, description: fund_budgets. }
+    RuleInput:
+      type: object
+      required: [name, income_account_id, enabled, actions]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        income_account_id: { type: string, format: uuid }
+        enabled: { type: boolean }
+        actions:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/RuleActionInput" }
     RuleList:
       type: object
       required: [rules]
@@ -1245,6 +1330,10 @@ components:
       properties:
         income: { $ref: "#/components/schemas/Money" }
         date: { type: string, format: date }
+        trigger_ref:
+          type: string
+          format: uuid
+          description: Dry-run untuk satu jurnal gaji yang sudah tercatat (hasilnya = yang ditulis run). Tidak boleh bersama income/date.
     RulePreviewLine:
       type: object
       required: [envelope_id, envelope_name, kind, source, requested, amount]
@@ -1266,8 +1355,8 @@ components:
         rule_id: { type: string, format: uuid }
         basis:
           type: string
-          enum: [next_payday, custom]
-          description: next_payday = nominal gaji terakhir, satu bulan setelahnya.
+          enum: [next_payday, custom, recorded]
+          description: next_payday = nominal gaji terakhir, satu bulan setelahnya; recorded = jurnal gaji trigger_ref.
         last_income_date: { type: string, format: date }
         income: { $ref: "#/components/schemas/Money" }
         date: { type: string, format: date }
@@ -1286,6 +1375,7 @@ components:
       required: [trigger_ref]
       properties:
         trigger_ref: { type: string, format: uuid, description: ID jurnal gaji }
+        skip: { type: boolean, description: "true: jangan bagi gaji ini (run skipped tanpa alokasi), supaya tidak ditawarkan lagi." }
     FxQuote:
       type: object
       required: [rate, rate_date, source]

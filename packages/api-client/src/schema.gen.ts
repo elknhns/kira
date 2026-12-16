@@ -451,10 +451,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Aturan gajian beserta riwayat run terbaru */
+        /** Aturan gajian beserta riwayat run terbaru dan gaji yang menunggu dijalankan */
         get: operations["listRules"];
         put?: never;
+        /** Buat aturan gajian (pemicu = akun pendapatan milik user) */
+        post: operations["createRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Ganti nama, akun pemicu, aksi, dan status aktif aturan
+         * @description Run lama tidak berubah; hanya run berikutnya yang memakai aksi baru.
+         */
+        put: operations["updateRule"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rules/{id}/runs/{run_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Batalkan satu run (jurnal balik di buku amplop; idempoten)
+         * @description Alokasi run dibalik dengan jurnal amplop baru; riwayat tetap utuh. Gaji yang sama lalu boleh dijalankan lagi (attempt berikutnya). Akun demo read-only: 403 DEMO_READ_ONLY.
+         */
+        post: operations["undoRuleRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1152,6 +1193,13 @@ export interface components {
             created_at: string;
             /** @description true: run sudah ada sebelumnya; tidak ada yang ditulis ulang */
             replayed: boolean;
+            /** @description 1, lalu 2, 3… bila gaji yang sama dijalankan lagi setelah dibatalkan */
+            attempt: number;
+            /**
+             * Format: date-time
+             * @description Terisi bila run ini sudah dibatalkan.
+             */
+            reverted_at?: string;
         };
         Rule: {
             /** Format: uuid */
@@ -1164,6 +1212,36 @@ export interface components {
             enabled: boolean;
             /** @description Run terbaru dulu (maksimal 6). */
             runs: components["schemas"]["RuleRun"][];
+            /** @description Gaji 35 hari terakhir di akun pemicu yang belum dijalankan (terbaru dulu). Kosong untuk aturan nonaktif. Gaji lebih lama (mis. dari impor) tidak ditawarkan. */
+            pending: components["schemas"]["PendingIncome"][];
+        };
+        PendingIncome: {
+            /** Format: uuid */
+            entry_id: string;
+            /** Format: date */
+            date: string;
+            amount: components["schemas"]["Money"];
+        };
+        RuleActionInput: {
+            type: components["schemas"]["RuleActionType"];
+            /**
+             * Format: uuid
+             * @description Wajib kecuali fund_budgets.
+             */
+            envelope_id?: string;
+            /** @description allocate_fixed. */
+            amount?: components["schemas"]["Money"];
+            /** @description allocate_pct / allocate_rest_pct, 0 < pct ≤ 100. */
+            pct?: string;
+            /** @description fund_budgets. */
+            month_offset?: number;
+        };
+        RuleInput: {
+            name: string;
+            /** Format: uuid */
+            income_account_id: string;
+            enabled: boolean;
+            actions: components["schemas"]["RuleActionInput"][];
         };
         RuleList: {
             rules: components["schemas"]["Rule"][];
@@ -1172,6 +1250,11 @@ export interface components {
             income?: components["schemas"]["Money"];
             /** Format: date */
             date?: string;
+            /**
+             * Format: uuid
+             * @description Dry-run untuk satu jurnal gaji yang sudah tercatat (hasilnya = yang ditulis run). Tidak boleh bersama income/date.
+             */
+            trigger_ref?: string;
         };
         RulePreviewLine: {
             /** Format: uuid */
@@ -1188,10 +1271,10 @@ export interface components {
             /** Format: uuid */
             rule_id: string;
             /**
-             * @description next_payday = nominal gaji terakhir, satu bulan setelahnya.
+             * @description next_payday = nominal gaji terakhir, satu bulan setelahnya; recorded = jurnal gaji trigger_ref.
              * @enum {string}
              */
-            basis: "next_payday" | "custom";
+            basis: "next_payday" | "custom" | "recorded";
             /** Format: date */
             last_income_date?: string;
             income: components["schemas"]["Money"];
@@ -1210,6 +1293,8 @@ export interface components {
              * @description ID jurnal gaji
              */
             trigger_ref: string;
+            /** @description true: jangan bagi gaji ini (run skipped tanpa alokasi), supaya tidak ditawarkan lagi. */
+            skip?: boolean;
         };
         FxQuote: {
             /** @description Rupiah per 1 USD */
@@ -2107,6 +2192,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleInput"];
+            };
+        };
+        responses: {
+            /** @description Dibuat */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopeRef"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleInput"];
+            };
+        };
+        responses: {
+            /** @description Tersimpan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    undoRuleRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleRun"];
                 };
             };
             default: components["responses"]["Problem"];

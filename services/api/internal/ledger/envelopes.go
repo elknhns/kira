@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -68,4 +69,48 @@ func (l *Ledger) ReorderEnvelopes(ctx context.Context, user uuid.UUID, ids []uui
 		}
 		return nil
 	}))
+}
+
+// ReverseAllocation membalik satu jurnal amplop (mis. hasil aturan gajian) dengan jurnal baru
+// yang nominalnya berlawanan; jurnal lama tetap ada (append-only). Idempoten per key.
+// Amplop yang sudah diarsipkan tidak bisa menerima balikan (ErrNotFound).
+func (l *Ledger) ReverseAllocation(ctx context.Context, user, entry uuid.UUID, date time.Time, idempotencyKey string) (uuid.UUID, error) {
+	if idempotencyKey == "" {
+		return uuid.Nil, fmt.Errorf("%w: butuh idempotency key", ErrInvalidEntry)
+	}
+	var id uuid.UUID
+	err := platform.InTx(ctx, l.db, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		key := &idempotencyKey
+		existing, err := q.AllocationEntryByKey(ctx, store.AllocationEntryByKeyParams{UserID: user, IdempotencyKey: key})
+		if err == nil {
+			id = existing
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		postings, err := q.AllocationPostingsForEntry(ctx, store.AllocationPostingsForEntryParams{EntryID: entry, UserID: user})
+		if err != nil {
+			return err
+		}
+		if len(postings) == 0 {
+			return ErrNotFound
+		}
+		for _, p := range postings {
+			if err := checkEnvelope(ctx, q, user, p.EnvelopeID); err != nil {
+				return err
+			}
+		}
+		if id, err = q.InsertAllocationEntry(ctx, store.InsertAllocationEntryParams{UserID: user, EntryDate: date, Source: "manual", IdempotencyKey: key}); err != nil {
+			return err
+		}
+		for _, p := range postings {
+			if err := q.InsertAllocationPosting(ctx, store.InsertAllocationPostingParams{EntryID: id, EnvelopeID: p.EnvelopeID, Amount: p.Amount.Neg()}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return id, mapErr(err)
 }

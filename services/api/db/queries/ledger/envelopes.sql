@@ -51,3 +51,10 @@ UPDATE ledger.envelopes e SET archived_at = now()
 -- name: SetEnvelopeOrder :execrows
 UPDATE ledger.envelopes SET sort_order = @sort_order
  WHERE id = @id AND user_id = @user_id AND archived_at IS NULL AND kind IN ('spending', 'goal');
+
+-- name: AllocationPostingsForEntry :many
+SELECT ap.envelope_id, ap.amount
+  FROM ledger.allocation_postings ap
+  JOIN ledger.allocation_entries ae ON ae.id = ap.entry_id
+ WHERE ae.id = @entry_id AND ae.user_id = @user_id
+ ORDER BY ap.id;

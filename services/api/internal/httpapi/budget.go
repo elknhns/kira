@@ -84,8 +84,123 @@ func toRuleRun(run budget.Run) RuleRun {
 	return RuleRun{
 		Id: run.ID, TriggerRef: run.TriggerRef, Status: RuleRunStatus(run.Status), Date: openapi_types.Date{Time: run.Date},
 		Income: run.Income.StringFixed(4), Allocated: run.Allocated.StringFixed(4), Leftover: run.Leftover.StringFixed(4),
-		CreatedAt: run.CreatedAt, Replayed: run.Replayed,
+		CreatedAt: run.CreatedAt, Replayed: run.Replayed, Attempt: run.Attempt, RevertedAt: run.RevertedAt,
 	}
+}
+
+// pendingWindow: gaji yang lebih lama dari ini tidak ditawarkan untuk dijalankan (lihat Budget.Pending).
+const pendingWindow = 35
+
+// toActions mengubah aksi dari body menjadi aksi budget; validasi isi (amplop, persen) di budget.
+func toActions(in []RuleActionInput) ([]budget.Action, error) {
+	if n := len(in); n < 1 || n > 20 {
+		return nil, fmt.Errorf("%w: aksi 1–20", errBadParam)
+	}
+	out := make([]budget.Action, len(in))
+	for i, a := range in {
+		act := budget.Action{Type: budget.ActionType(a.Type)}
+		if a.EnvelopeId != nil {
+			act.Envelope = *a.EnvelopeId
+		}
+		if a.MonthOffset != nil {
+			act.MonthOffset = *a.MonthOffset
+		}
+		if a.Amount != nil {
+			v, err := parseMoney("amount", *a.Amount)
+			if err != nil {
+				return nil, err
+			}
+			act.Amount = v
+		}
+		if a.Pct != nil {
+			v, err := parseMoney("pct", *a.Pct)
+			if err != nil {
+				return nil, err
+			}
+			act.Pct = v
+		}
+		out[i] = act
+	}
+	return out, nil
+}
+
+func ruleInput(r *http.Request) (string, uuid.UUID, []budget.Action, bool, error) {
+	var req RuleInput
+	if err := decodeBody(r, &req); err != nil {
+		return "", uuid.Nil, nil, false, err
+	}
+	name, err := envelopeName(req.Name)
+	if err != nil {
+		return "", uuid.Nil, nil, false, fmt.Errorf("%w: nama aturan 1–40 karakter", errBadParam)
+	}
+	actions, err := toActions(req.Actions)
+	return name, req.IncomeAccountId, actions, req.Enabled, err
+}
+
+func (s *server) createRule(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.writable(w, r)
+	if !ok {
+		return
+	}
+	name, account, actions, enabled, err := ruleInput(r)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	id, err := s.Budget.CreateRule(r.Context(), user, name, account, actions)
+	if err == nil && !enabled {
+		err = s.Budget.UpdateRule(r.Context(), user, id, name, account, actions, false)
+	}
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, EnvelopeRef{Id: id})
+}
+
+func (s *server) updateRule(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.writable(w, r)
+	if !ok {
+		return
+	}
+	id, err := uuidParam(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	name, account, actions, enabled, err := ruleInput(r)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if err := s.Budget.UpdateRule(r.Context(), user, id, name, account, actions, enabled); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) undoRuleRun(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.writable(w, r)
+	if !ok {
+		return
+	}
+	id, err := uuidParam(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	runID, err := uuidParam(chi.URLParam(r, "run_id"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	run, err := s.Budget.Undo(r.Context(), user, id, runID, s.today())
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toRuleRun(run))
 }
 
 func (s *server) listRules(w http.ResponseWriter, r *http.Request) {
@@ -105,6 +220,15 @@ func (s *server) listRules(w http.ResponseWriter, r *http.Request) {
 		rr := Rule{
 			Id: rule.ID, Name: rule.Name, IncomeAccountId: rule.IncomeAccount, IncomeAccountName: accs[rule.IncomeAccount],
 			Enabled: rule.Enabled, Actions: make([]RuleAction, 0, len(rule.Actions)), Runs: make([]RuleRun, 0, len(rule.Runs)),
+			Pending: []PendingIncome{},
+		}
+		pending, err := s.Budget.Pending(r.Context(), user, rule, s.today().AddDate(0, 0, -pendingWindow))
+		if err != nil {
+			writeError(w, r, err)
+			return
+		}
+		for _, p := range pending {
+			rr.Pending = append(rr.Pending, PendingIncome{EntryId: p.EntryID, Date: openapi_types.Date{Time: p.Date}, Amount: p.Amount.StringFixed(4)})
 		}
 		for _, a := range rule.Actions {
 			ra := RuleAction{Type: RuleActionType(a.Type)}
@@ -169,8 +293,17 @@ func (s *server) previewRule(w http.ResponseWriter, r *http.Request) {
 	if req.Date != nil {
 		date = &req.Date.Time
 	}
-	pv, err := s.Budget.Preview(r.Context(), user, id, income, date)
-	if errors.Is(err, budget.ErrInvalidRule) && income == nil && date == nil && pv.LastIncomeDate == nil {
+	var pv budget.Preview
+	if req.TriggerRef != nil {
+		if income != nil || date != nil {
+			writeError(w, r, fmt.Errorf("%w: trigger_ref tidak bisa bersama income/date", errBadParam))
+			return
+		}
+		pv, err = s.Budget.PreviewEntry(r.Context(), user, id, *req.TriggerRef)
+	} else {
+		pv, err = s.Budget.Preview(r.Context(), user, id, income, date)
+	}
+	if errors.Is(err, budget.ErrInvalidRule) && req.TriggerRef == nil && income == nil && date == nil && pv.LastIncomeDate == nil {
 		// User baru belum punya jurnal gaji: pakai gaji & tanggal gajian dari wizard onboarding.
 		if st, serr := s.Profile.Settings(r.Context(), user); serr == nil && st.ExpectedIncome != nil && st.PaydayDay != nil {
 			payday := profile.NextPayday(*st.PaydayDay, s.today())
@@ -224,10 +357,14 @@ func (s *server) runRule(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, fmt.Errorf("%w: trigger_ref wajib diisi", errBadParam))
 		return
 	}
-	run, err := s.Budget.Run(r.Context(), user, id, req.TriggerRef)
+	run := s.Budget.Run
+	if req.Skip != nil && *req.Skip {
+		run = s.Budget.Skip
+	}
+	result, err := run(r.Context(), user, id, req.TriggerRef)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toRuleRun(run))
+	writeJSON(w, http.StatusOK, toRuleRun(result))
 }

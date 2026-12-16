@@ -5,7 +5,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 ## Struktur
 - `services/api/`: Go API (chi). Satu folder di `internal/` = satu modul dengan kartu di `doc.go` atau komentar package. Baca kartunya dulu, bukan seluruh isi modul.
   - `ledger`: satu-satunya penulis buku jurnal & buku amplop. Transaksi user lewat `Record` (pengeluaran/pemasukan/transfer/valas); kategori = akun income/expense.
-  - `budget`: budget bulanan, aturan gajian (dry-run `Preview` = `Run` lewat `MakePlan`), buat & arsip amplop (arsip ditolak bila dipakai aturan). Tidak menulis uang sendiri; memanggil `ledger`.
+  - `budget`: budget bulanan, aturan gajian (dry-run `Preview` = `Run` lewat `MakePlan`; `Run`/`Skip` hanya setelah user konfirmasi, tidak otomatis; `Undo` = jurnal balik amplop, lalu gaji boleh dijalankan lagi), buat & arsip amplop (arsip ditolak bila dipakai aturan). Tidak menulis uang sendiri; memanggil `ledger`.
   - `market`: kurs ECB, BI-Rate, berita RSS. `credit`: limit & cicilan. `reports`: ringkasan baca-saja.
   - `profile`: pengaturan user + onboarding (`POST /v1/onboarding` sekali di akhir wizard, aman diulang: get-or-create per nama). Memanggil `ledger` & `budget`.
   - `importer`: impor mutasi CSV (`Parse` murni; `Preview` tandai sudah diimpor/mungkin dobel + saran kategori; `Commit` lewat `ledger.Record`, key `import:<akun>:<hash>`). Simpan pemetaan kolom per akun, bukan file.
@@ -20,7 +20,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
 - `apps/web`: Next.js (App Router) + next-intl (`/id`, `/en`).
   - Login: Better Auth di `lib/auth` (route `app/api/auth`, halaman `/login`). `api()` menyisipkan JWT (sesi user, atau user demo bila tanpa sesi).
   - Transaksi: `features/transactions` (`/transactions`, `/transactions/new`, tombol + Tambah cepat di AppShell untuk user bersesi). `POST /v1/entries` wajib header `Idempotency-Key` (dibuat browser sekali per isian form).
-  - Anggaran: `features/budget` (`/budget?month=YYYY-MM`). Editor amplop (budget per bulan, pindah dana dengan `Idempotency-Key`, ganti nama, urutan, arsip) hanya untuk user bersesi.
+  - Anggaran: `features/budget` (`/budget?month=YYYY-MM`). Untuk user bersesi: editor amplop (budget per bulan, pindah dana dengan `Idempotency-Key`, ganti nama, urutan, arsip), editor aturan, kartu "Gaji masuk" (gaji ≤35 hari yang belum dijalankan) dengan Jalankan/Lewati, dan Batalkan di run terakhir.
   - Impor: `features/import` (`/transactions/import`). File dibaca di Go lewat server action (batas body 2 MB di `next.config.ts`), disimpan per 100 baris.
   - Onboarding: `features/onboarding` (wizard `/onboarding`); `OnboardingGate` di layout `(app)` mengarahkan user bersesi yang belum onboarding. Tulis-baca akun (tambah/ganti nama/arsip) hanya tampil untuk user bersesi; demo hanya-baca di Go.
   - `features/kira`: asisten AI (route `app/api/chat`). Semua angka dari tool; LLM tidak menghitung (ADR 0005). Eval di `features/kira/evals` (`task eval`, hasil `docs/evals.md`).
