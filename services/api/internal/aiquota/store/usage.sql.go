@@ -136,3 +136,20 @@ func (q *Queries) TakeMessage(ctx context.Context, arg TakeMessageParams) (int32
 	err := row.Scan(&messages)
 	return messages, err
 }
+
+const userCostSince = `-- name: UserCostSince :one
+SELECT coalesce(sum(cost_usd), 0)::numeric AS cost_usd FROM aiquota.ai_usage_daily WHERE user_id = $1 AND day >= $2
+`
+
+type UserCostSinceParams struct {
+	UserID uuid.UUID
+	Since  time.Time
+}
+
+// Biaya satu user sejak tanggal tertentu (batas bulanan per user beta).
+func (q *Queries) UserCostSince(ctx context.Context, arg UserCostSinceParams) (decimal.Decimal, error) {
+	row := q.db.QueryRow(ctx, userCostSince, arg.UserID, arg.Since)
+	var cost_usd decimal.Decimal
+	err := row.Scan(&cost_usd)
+	return cost_usd, err
+}

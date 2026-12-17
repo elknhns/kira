@@ -374,10 +374,10 @@ Persiapan yang sudah ikut terbayar di 8 minggu ini: desain mobile-first, engine 
 | **10** | Kode selesai | Target "< 3 menit" belum diukur |
 | **11** | **Sebagian**: transaksi & impor CSV selesai | Parser e-statement PDF (mulai dari BCA) |
 | **12** | Kode selesai | Kriteria "gajian pertama user beta" menunggu undangan |
-| **13** | **Sebagian**: ekspor JSON & hapus akun selesai (`/settings`, pemakaian AI dianonimkan). Sentry tanpa PII sudah ada sejak minggu 7, tinggal diverifikasi | Halaman privasi, kuota AI per user (sekarang per `user_id` + hash IP: daftar ulang = kuota baru), backup/branch Neon, metrik validasi, undangan gelombang pertama. Belum ditangani: jawaban AI yang masih di-stream saat hapus akun bisa mencatat satu baris pemakaian lagi |
+| **13** | **Sebagian**: ekspor JSON & hapus akun selesai (`/settings`, pemakaian AI dianonimkan); kuota AI per user (30 pesan/hari, US$1/bulan; demo tetap per hash IP). Sentry tanpa PII sudah ada sejak minggu 7, tinggal diverifikasi | Halaman privasi, backup/branch Neon, metrik validasi, undangan gelombang pertama. Belum ditangani: jawaban AI yang masih di-stream saat hapus akun bisa mencatat satu baris pemakaian lagi |
 
 **Estimasi:** ±6,5 minggu (impor CSV + PDF menambah ±1 minggu di M11) dengan asumsi jam kerja yang sama (§6).
 
 **Format ekspor yang diketahui (Desember 2026, dari artikel media; cek ulang di aplikasi):** BRI (BRImo) PDF/CSV; BCA (myBCA, KlikBCA) PDF; SeaBank PDF; BNI belum pasti; GoPay & ShopeePay tanpa ekspor resmi, jadi dicatat manual.
 
-**Belum diputuskan:** penyedia email + domain (dibutuhkan email & password), batas kuota AI per user beta, dan apakah RLS Postgres (P2) dinaikkan sebelum beta.
+**Belum diputuskan:** penyedia email + domain (dibutuhkan email & password) dan apakah RLS Postgres (P2) dinaikkan sebelum beta. Kuota AI per user beta: 30 pesan/hari + US$1/bulan (Desember 2026); "akun baru = kuota baru" direm kode undangan, perlu identitas terverifikasi sebelum pendaftaran publik.

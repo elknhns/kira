@@ -817,7 +817,7 @@ Input tool divalidasi **zod**. Output tool yang dikirim ke LLM berupa **ringkasa
 - **System prompt** (id/en): peran = asisten perencanaan & edukasi; larangan merekomendasikan produk/saham/reksa dana tertentu atau menjanjikan return; semua angka harus dari tool; sebutkan asumsi; jawab dalam bahasa user; sertakan disclaimer singkat.
 - **Post-check di server:** setiap angka di teks jawaban dicocokkan dengan output tool di giliran itu. Kalau ada angka asing, tambahkan peringatan (dan catat untuk eval).
 - **Model:** default kelas kecil/cepat (Haiku); `get_financial_health` dan analisis panjang memakai kelas Sonnet. String model ada di config.
-- **Limit:** user biasa N pesan/hari, demo lebih ketat; budget global US$10/bulan dicek sebelum memanggil LLM (kalau habis: pesan ramah "kuota AI demo habis").
+- **Limit:** demo 20 pesan/hari per hash IP (satu user dipakai banyak pengunjung); user beta 30 pesan/hari per user (semua perangkat dijumlah) dan US$1/bulan per user; total 500 pesan/hari dan budget global US$8/bulan (di bawah batas keras AI Gateway US$10). Semua dicek sebelum memanggil LLM; ditolak dengan pesan ramah (`AI_DAILY_LIMIT`, `AI_MONTHLY_LIMIT`, `AI_BUDGET_EXHAUSTED`). Hash IP tidak disimpan untuk user beta. Celah "akun baru = kuota baru" direm kode undangan selama beta.
 
 ### 8.4 Evaluasi (`apps/web/features/kira/evals`)
 - ±15 kasus di minggu 6 (target ~30): pertanyaan ID & EN + ekspektasi (tool yang harus dipanggil, harus menolak, bahasa jawaban).

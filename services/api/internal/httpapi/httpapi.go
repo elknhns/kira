@@ -282,7 +282,9 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, aiquota.ErrDailyLimit):
 		writeProblem(w, http.StatusTooManyRequests, "AI_DAILY_LIMIT", "Batas pesan AI hari ini tercapai", "")
 	case errors.Is(err, aiquota.ErrBudgetExhausted):
-		writeProblem(w, http.StatusTooManyRequests, "AI_BUDGET_EXHAUSTED", "Kuota AI demo bulan ini habis", "")
+		writeProblem(w, http.StatusTooManyRequests, "AI_BUDGET_EXHAUSTED", "Kuota AI bulan ini habis", "")
+	case errors.Is(err, aiquota.ErrUserBudgetExhausted):
+		writeProblem(w, http.StatusTooManyRequests, "AI_MONTHLY_LIMIT", "Jatah AI kamu bulan ini habis", "")
 	case errors.Is(err, market.ErrRateUnavailable):
 		writeProblem(w, http.StatusServiceUnavailable, "RATE_UNAVAILABLE", "Kurs belum tersedia", "")
 	default:

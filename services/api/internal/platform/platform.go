@@ -26,9 +26,11 @@ type Config struct {
 	// JobsSecret melindungi /internal/jobs/* (dipanggil penjadwal). Kosong = endpoint mati.
 	JobsSecret string
 	// Batas asisten AI (aiquota). Budget di bawah batas keras AI Gateway (US$10/bulan).
-	AIPerClientDaily int             // AI_DAILY_MESSAGES_PER_CLIENT, default 20
-	AITotalDaily     int             // AI_DAILY_MESSAGES_TOTAL, default 500
-	AIMonthlyBudget  decimal.Decimal // AI_MONTHLY_BUDGET_USD, default 8
+	AIPerClientDaily    int             // AI_DAILY_MESSAGES_PER_CLIENT, default 20 (demo, per hash IP)
+	AIPerUserDaily      int             // AI_DAILY_MESSAGES_PER_USER, default 30 (user beta)
+	AIUserMonthlyBudget decimal.Decimal // AI_MONTHLY_BUDGET_PER_USER_USD, default 1 (user beta)
+	AITotalDaily        int             // AI_DAILY_MESSAGES_TOTAL, default 500
+	AIMonthlyBudget     decimal.Decimal // AI_MONTHLY_BUDGET_USD, default 8
 	// Sentry (error monitoring). Kosong = mati. Diisi integrasi Sentry di Vercel Marketplace.
 	SentryDSN     string // SENTRY_DSN, atau NEXT_PUBLIC_SENTRY_DSN (integrasi Vercel hanya mengisi yang ini)
 	SentryEnv     string // VERCEL_ENV (production/preview), default "development"
@@ -63,13 +65,28 @@ func LoadConfig() (Config, error) {
 	if cfg.AITotalDaily, err = envInt("AI_DAILY_MESSAGES_TOTAL", 500); err != nil {
 		return cfg, err
 	}
-	cfg.AIMonthlyBudget = decimal.NewFromInt(8)
-	if v := os.Getenv("AI_MONTHLY_BUDGET_USD"); v != "" {
-		if cfg.AIMonthlyBudget, err = decimal.NewFromString(v); err != nil {
-			return cfg, fmt.Errorf("AI_MONTHLY_BUDGET_USD tidak valid: %w", err)
-		}
+	if cfg.AIPerUserDaily, err = envInt("AI_DAILY_MESSAGES_PER_USER", 30); err != nil {
+		return cfg, err
+	}
+	if cfg.AIMonthlyBudget, err = envDecimal("AI_MONTHLY_BUDGET_USD", 8); err != nil {
+		return cfg, err
+	}
+	if cfg.AIUserMonthlyBudget, err = envDecimal("AI_MONTHLY_BUDGET_PER_USER_USD", 1); err != nil {
+		return cfg, err
 	}
 	return cfg, nil
+}
+
+func envDecimal(name string, def int64) (decimal.Decimal, error) {
+	v := os.Getenv(name)
+	if v == "" {
+		return decimal.NewFromInt(def), nil
+	}
+	d, err := decimal.NewFromString(v)
+	if err != nil {
+		return d, fmt.Errorf("%s tidak valid: %w", name, err)
+	}
+	return d, nil
 }
 
 // Connect membuka pool pgx kecil (cocok untuk serverless + endpoint pooled Neon)

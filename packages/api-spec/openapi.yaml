@@ -625,9 +625,10 @@ paths:
       operationId: takeAiQuota
       summary: Ambil jatah satu pesan AI sebelum memanggil LLM
       description: >-
-        Mencatat satu pesan bila masih di bawah batas harian (per client dan total) dan budget
-        bulanan. Ditolak dengan 429 AI_DAILY_LIMIT atau AI_BUDGET_EXHAUSTED. Dipanggil route
-        chat di web, bukan browser.
+        Mencatat satu pesan bila masih di bawah batas harian (demo: per client; user beta: per
+        user) dan total, budget bulanan global, dan (user beta) jatah biaya bulanan per user.
+        Ditolak dengan 429 AI_DAILY_LIMIT, AI_BUDGET_EXHAUSTED, atau AI_MONTHLY_LIMIT. Dipanggil
+        route chat di web, bukan browser.
       requestBody:
         required: true
         content:

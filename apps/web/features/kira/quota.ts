@@ -4,7 +4,9 @@ import { ApiError, api, unwrap } from "@/lib/api/server";
 // Kuota AI (TD §8.3). Pencatatannya di Go API (modul aiquota); di sini hanya pemanggilan.
 // Identitas client: lib/visitor.ts.
 
-export type QuotaRefusal = "AI_DAILY_LIMIT" | "AI_BUDGET_EXHAUSTED";
+export type QuotaRefusal = "AI_DAILY_LIMIT" | "AI_BUDGET_EXHAUSTED" | "AI_MONTHLY_LIMIT";
+
+const REFUSALS = new Set<string>(["AI_DAILY_LIMIT", "AI_BUDGET_EXHAUSTED", "AI_MONTHLY_LIMIT"]);
 
 /** Ambil jatah satu pesan. Mengembalikan sisa pesan hari ini, atau alasan penolakan. */
 export async function takeQuota(client: string): Promise<{ remaining: number } | { refused: QuotaRefusal }> {
@@ -12,7 +14,7 @@ export async function takeQuota(client: string): Promise<{ remaining: number } |
     const q = await unwrap(api().POST("/v1/ai/quota", { body: { client } }));
     return { remaining: q.remaining_today };
   } catch (e) {
-    if (e instanceof ApiError && (e.code === "AI_DAILY_LIMIT" || e.code === "AI_BUDGET_EXHAUSTED")) return { refused: e.code };
+    if (e instanceof ApiError && REFUSALS.has(e.code)) return { refused: e.code as QuotaRefusal };
     throw e;
   }
 }

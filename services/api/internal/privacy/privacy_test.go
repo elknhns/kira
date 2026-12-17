@@ -106,7 +106,7 @@ func seedUser(t *testing.T, a *app.App, user uuid.UUID, email string) {
 	exec(`INSERT INTO api.idempotency_keys (user_id, key, request_hash, response, status_code) VALUES ($1, 'k', 'h', '{}', 201)`, user)
 
 	day := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
-	quota := aiquota.New(db, aiquota.Limits{PerClientDaily: 100, TotalDaily: 100000, MonthlyBudget: decimal.NewFromInt(1000000)})
+	quota := aiquota.New(db, aiquota.Limits{PerClientDaily: 100, PerUserDaily: 100, UserMonthlyBudget: decimal.NewFromInt(1000), TotalDaily: 100000, MonthlyBudget: decimal.NewFromInt(1000000)})
 	_, err = quota.Take(ctx, user, "client-uji", day)
 	must(t, err)
 	must(t, quota.Record(ctx, user, "client-uji", day, aiquota.Usage{TokensIn: 10, TokensOut: 20, CostUSD: decimal.RequireFromString("0.01")}))

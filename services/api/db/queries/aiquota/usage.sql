@@ -35,3 +35,7 @@ SELECT coalesce(sum(messages), 0)::int AS messages,
        coalesce(sum(latency_ms_sum), 0)::bigint AS latency_ms_sum,
        coalesce(max(latency_ms_max), 0)::int AS latency_ms_max
   FROM aiquota.ai_usage_daily WHERE day = @day;
+
+-- name: UserCostSince :one
+-- Biaya satu user sejak tanggal tertentu (batas bulanan per user beta).
+SELECT coalesce(sum(cost_usd), 0)::numeric AS cost_usd FROM aiquota.ai_usage_daily WHERE user_id = @user_id AND day >= @since;

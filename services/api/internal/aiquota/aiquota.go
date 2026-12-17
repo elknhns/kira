@@ -2,9 +2,18 @@
 //
 // Kartu modul
 //
-//   - Take(user, client, day): sebelum memanggil LLM. Menolak dengan ErrBudgetExhausted kalau
-//     biaya bulan berjalan ≥ budget, atau ErrDailyLimit kalau pesan client hari ini atau total
-//     pesan hari ini sudah mencapai batas. Kalau lolos, satu pesan langsung tercatat.
+//   - Take(user, client, day): sebelum memanggil LLM. Urutan cek: budget global bulan ini
+//     (ErrBudgetExhausted), total pesan semua orang hari ini (ErrDailyLimit), lalu batas orang itu.
+//     Kalau lolos, satu pesan langsung tercatat (atomik dengan batas hariannya).
+//   - Dua jenis orang:
+//   - user demo (Limits.Demo): satu user dipakai banyak pengunjung, jadi batas harian per
+//     client (hash IP dari web): PerClientDaily.
+//   - user beta: batas per user, semua perangkat & jaringan dijumlah: PerUserDaily pesan/hari
+//     dan UserMonthlyBudget USD/bulan (ErrUserBudgetExhausted), supaya satu orang tidak
+//     menghabiskan budget global. client tidak disimpan untuk user beta (selalu ”); hash IP
+//     tidak dibutuhkan untuk batasnya.
+//   - Belum ditutup: akun baru = kuota baru. Selama beta direm oleh kode undangan sekali pakai;
+//     sebelum pendaftaran publik butuh identitas yang mahal diganti (email terverifikasi, dsb.).
 //   - Record(user, client, day, usage): setelah LLM menjawab: token, biaya, flag pemeriksa
 //     angka, dan latensi ditambahkan (sinyal kualitas & performa di production).
 //   - DayStats(day): ringkasan semua client sehari: jawaban, persen jawaban ber-flag, biaya,
@@ -34,13 +43,18 @@ import (
 var (
 	ErrDailyLimit      = errors.New("aiquota: batas pesan harian tercapai")
 	ErrBudgetExhausted = errors.New("aiquota: budget AI bulan ini habis")
-	ErrInvalidUsage    = errors.New("aiquota: token, biaya, atau latensi negatif")
+	// ErrUserBudgetExhausted: jatah biaya bulanan satu user beta habis (budget global masih ada).
+	ErrUserBudgetExhausted = errors.New("aiquota: jatah AI user ini bulan ini habis")
+	ErrInvalidUsage        = errors.New("aiquota: token, biaya, atau latensi negatif")
 )
 
 type Limits struct {
-	PerClientDaily int             // pesan per client per hari
-	TotalDaily     int             // pesan semua client per hari
-	MonthlyBudget  decimal.Decimal // USD per bulan kalender
+	Demo              uuid.UUID       // user demo: dibatasi per client, bukan per user
+	PerClientDaily    int             // demo: pesan per client per hari
+	PerUserDaily      int             // user beta: pesan per user per hari
+	UserMonthlyBudget decimal.Decimal // user beta: USD per user per bulan kalender
+	TotalDaily        int             // pesan semua orang per hari
+	MonthlyBudget     decimal.Decimal // USD semua orang per bulan kalender
 }
 
 type Quota struct {
@@ -60,7 +74,8 @@ type Usage struct {
 	LatencyMS int
 }
 
-// Take mencatat satu pesan bila masih di bawah semua batas. Mengembalikan sisa pesan client hari ini.
+// Take mencatat satu pesan bila masih di bawah semua batas. Mengembalikan sisa pesan hari ini
+// untuk orang ini (per client untuk demo, per user untuk user beta).
 func (a *Quota) Take(ctx context.Context, user uuid.UUID, client string, day time.Time) (int, error) {
 	monthStart := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
 	cost, err := a.q.CostSince(ctx, monthStart)
@@ -77,14 +92,34 @@ func (a *Quota) Take(ctx context.Context, user uuid.UUID, client string, day tim
 	if int(total) >= a.limits.TotalDaily {
 		return 0, ErrDailyLimit
 	}
-	n, err := a.q.TakeMessage(ctx, store.TakeMessageParams{UserID: user, Day: day, Client: client, MaxMessages: int32(a.limits.PerClientDaily)})
+	max := a.limits.PerClientDaily
+	if user != a.limits.Demo {
+		mine, err := a.q.UserCostSince(ctx, store.UserCostSinceParams{UserID: user, Since: monthStart})
+		if err != nil {
+			return 0, err
+		}
+		if mine.GreaterThanOrEqual(a.limits.UserMonthlyBudget) {
+			return 0, ErrUserBudgetExhausted
+		}
+		max = a.limits.PerUserDaily
+	}
+	n, err := a.q.TakeMessage(ctx, store.TakeMessageParams{UserID: user, Day: day, Client: a.clientOf(user, client), MaxMessages: int32(max)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, ErrDailyLimit
 	}
 	if err != nil {
 		return 0, err
 	}
-	return a.limits.PerClientDaily - int(n), nil
+	return max - int(n), nil
+}
+
+// clientOf: user beta punya satu baris per hari (client ”), jadi batas hariannya tetap satu
+// UPDATE atomik di TakeMessage walau pesan datang dari banyak perangkat sekaligus.
+func (a *Quota) clientOf(user uuid.UUID, client string) string {
+	if user == a.limits.Demo {
+		return client
+	}
+	return ""
 }
 
 // Record menambahkan token & biaya satu jawaban ke baris client hari itu.
@@ -93,7 +128,7 @@ func (a *Quota) Record(ctx context.Context, user uuid.UUID, client string, day t
 		return ErrInvalidUsage
 	}
 	return a.q.AddUsage(ctx, store.AddUsageParams{
-		UserID: user, Day: day, Client: client,
+		UserID: user, Day: day, Client: a.clientOf(user, client),
 		TokensIn: int32(u.TokensIn), TokensOut: int32(u.TokensOut), CostUsd: u.CostUSD,
 		Flagged: flag(u.Flagged), LatencyMs: int32(u.LatencyMS),
 	})

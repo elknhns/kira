@@ -38,8 +38,9 @@ func testQuota(t *testing.T, l aiquota.Limits) (*aiquota.Quota, time.Time) {
 }
 
 func TestTakePerClientAndTotalLimits(t *testing.T) {
-	q, day := testQuota(t, aiquota.Limits{PerClientDaily: 2, TotalDaily: 3, MonthlyBudget: decimal.NewFromInt(5)})
-	ctx, user := context.Background(), uuid.New()
+	demo := uuid.New()
+	q, day := testQuota(t, aiquota.Limits{Demo: demo, PerClientDaily: 2, TotalDaily: 3, MonthlyBudget: decimal.NewFromInt(5)})
+	ctx, user := context.Background(), demo
 
 	for i, want := range []int{1, 0} {
 		left, err := q.Take(ctx, user, "a", day)
@@ -64,8 +65,9 @@ func TestTakePerClientAndTotalLimits(t *testing.T) {
 }
 
 func TestBudgetCountsWholeMonth(t *testing.T) {
-	q, month := testQuota(t, aiquota.Limits{PerClientDaily: 100, TotalDaily: 100, MonthlyBudget: decimal.RequireFromString("0.05")})
-	ctx, user := context.Background(), uuid.New()
+	demo := uuid.New()
+	q, month := testQuota(t, aiquota.Limits{Demo: demo, PerClientDaily: 100, TotalDaily: 100, MonthlyBudget: decimal.RequireFromString("0.05")})
+	ctx, user := context.Background(), demo
 
 	if err := q.Record(ctx, user, "a", month, aiquota.Usage{TokensIn: 1000, TokensOut: 200, CostUSD: decimal.RequireFromString("0.03")}); err != nil {
 		t.Fatal(err)
@@ -94,8 +96,9 @@ func TestRecordRejectsNegative(t *testing.T) {
 }
 
 func TestRecordQualitySignals(t *testing.T) {
-	q, day := testQuota(t, aiquota.Limits{PerClientDaily: 5, TotalDaily: 5, MonthlyBudget: decimal.NewFromInt(1)})
-	ctx, user := context.Background(), uuid.New()
+	demo := uuid.New()
+	q, day := testQuota(t, aiquota.Limits{Demo: demo, PerClientDaily: 5, TotalDaily: 5, MonthlyBudget: decimal.NewFromInt(1)})
+	ctx, user := context.Background(), demo
 
 	for _, c := range []struct {
 		client  string
@@ -123,5 +126,61 @@ func TestRecordQualitySignals(t *testing.T) {
 	}
 	if err := q.Record(ctx, user, "a", day, aiquota.Usage{LatencyMS: 700_000}); !errors.Is(err, aiquota.ErrInvalidUsage) {
 		t.Fatalf("latensi 700 s: err=%v, mau ErrInvalidUsage", err)
+	}
+}
+
+func TestBetaUserLimitsAcrossClients(t *testing.T) {
+	q, day := testQuota(t, aiquota.Limits{
+		Demo: uuid.New(), PerClientDaily: 100, PerUserDaily: 2, UserMonthlyBudget: decimal.RequireFromString("0.05"),
+		TotalDaily: 100, MonthlyBudget: decimal.NewFromInt(5),
+	})
+	ctx, user, other := context.Background(), uuid.New(), uuid.New()
+
+	// Batas harian per user dijumlah lintas perangkat/jaringan: ganti client tidak memberi kuota baru.
+	for i, c := range []string{"wifi", "seluler"} {
+		left, err := q.Take(ctx, user, c, day)
+		if err != nil || left != 1-i {
+			t.Fatalf("pesan %d lewat %s: left=%d err=%v, mau %d", i+1, c, left, err, 1-i)
+		}
+	}
+	if _, err := q.Take(ctx, user, "kantor", day); !errors.Is(err, aiquota.ErrDailyLimit) {
+		t.Fatalf("pesan ke-3 dari client baru: err=%v, mau ErrDailyLimit", err)
+	}
+	// User lain tidak terpengaruh.
+	if _, err := q.Take(ctx, other, "wifi", day); err != nil {
+		t.Fatalf("user lain: %v", err)
+	}
+
+	// Jatah biaya bulanan per user: habis untuk user ini, user lain tetap bisa (budget global masih ada).
+	if err := q.Record(ctx, user, "wifi", day, aiquota.Usage{CostUSD: decimal.RequireFromString("0.05")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.Take(ctx, user, "wifi", day.AddDate(0, 0, 1)); !errors.Is(err, aiquota.ErrUserBudgetExhausted) {
+		t.Fatalf("jatah bulanan habis: err=%v, mau ErrUserBudgetExhausted", err)
+	}
+	if _, err := q.Take(ctx, other, "wifi", day.AddDate(0, 0, 1)); err != nil {
+		t.Fatalf("user lain setelah user pertama habis jatah: %v", err)
+	}
+
+	// Hash IP tidak disimpan untuk user beta: semua pemakaiannya di satu baris per hari.
+	db, err := platform.Connect(ctx, os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var clients []string
+	rows, err := db.Query(ctx, `SELECT DISTINCT client FROM aiquota.ai_usage_daily WHERE user_id = $1`, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			t.Fatal(err)
+		}
+		clients = append(clients, c)
+	}
+	if len(clients) != 1 || clients[0] != "" {
+		t.Fatalf("client tersimpan untuk user beta: %q, mau hanya \"\"", clients)
 	}
 }
