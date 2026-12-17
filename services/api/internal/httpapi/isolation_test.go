@@ -45,7 +45,7 @@ func newFixture(t *testing.T) *fixture {
 	t.Cleanup(a.DB.Close)
 	h := httpapi.Router(httpapi.Deps{
 		DB: a.DB, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, Goals: a.Goals, Sim: a.Sim,
-		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Profile: a.Profile, Importer: a.Importer,
+		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Profile: a.Profile, Importer: a.Importer, Privacy: a.Privacy,
 		Auth: tokenIsUser{}, DemoUserID: demo,
 	})
 	return &fixture{h: h, demo: demo}
@@ -147,6 +147,7 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 		{http.MethodGet, "/v1/envelopes"},
 		{http.MethodGet, "/v1/rules"},
 		{http.MethodGet, "/v1/me"},
+		{http.MethodGet, "/v1/me/export"},
 		{http.MethodGet, "/v1/categories"},
 		{http.MethodGet, "/v1/imports/profiles/" + account.String()},
 		{http.MethodPost, "/v1/rules/" + rule.String() + "/preview"},
@@ -171,7 +172,7 @@ func TestUsersCannotSeeEachOthersData(t *testing.T) {
 			t.Errorf("B %s %s = %d, mau 404", c.method, c.path, code)
 		}
 	}
-	for _, c := range cases[15:] {
+	for _, c := range cases[16:] {
 		if code, _ := f.do(t, c.method, c.path, userB.String()); code != http.StatusNotFound {
 			t.Errorf("B %s %s = %d, mau 404", c.method, c.path, code)
 		}
@@ -249,6 +250,8 @@ func TestDemoUserIsReadOnly(t *testing.T) {
 		{http.MethodPatch, "/v1/accounts/" + account.String(), `{"name":"X"}`},
 		{http.MethodPost, "/v1/accounts/" + account.String() + "/archive", `{}`},
 		{http.MethodPost, "/v1/onboarding", `{}`},
+		{http.MethodGet, "/v1/me/export", ``},
+		{http.MethodDelete, "/v1/me", ``},
 		{http.MethodPost, "/v1/entries", `{}`},
 		{http.MethodPost, "/v1/entries/" + uuid.NewString() + "/reverse", `{}`},
 		{http.MethodPost, "/v1/categories", `{"name":"X","kind":"expense"}`},

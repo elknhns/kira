@@ -887,5 +887,29 @@
       "notFound": "Account not found.",
       "generic": "Something went wrong. Try again; saved transactions will not be duplicated."
     }
+  },
+  "Settings": {
+    "title": "Settings",
+    "link": "Settings",
+    "privacyTitle": "Data & privacy",
+    "demoNote": "Demo mode uses Raka's sample data. Sign in with an invited account to download or delete your own data.",
+    "signIn": "Sign in",
+    "exportTitle": "Download all your data",
+    "exportBody": "One JSON file with your accounts, transactions, envelopes, payday rules and AI assistant usage. Passwords and sign-in tokens are not included.",
+    "exportButton": "Download data (JSON)",
+    "deleteSection": "Delete account",
+    "deleteBody": "Permanently deletes your account and all your data from Kira. Download your data first if you want to keep it.",
+    "deleteOpen": "Delete account…",
+    "deleteTitle": "Delete your account permanently?",
+    "deleteWarning": "This cannot be undone. This deletes:",
+    "deleteItemData": "All accounts, balances, transactions, envelopes and payday rules.",
+    "deleteItemLogin": "Your sign-in (email, Google, passkeys) and every session.",
+    "deleteItemAi": "Your AI assistant usage is no longer linked to you; only anonymous totals remain.",
+    "deleteWord": "DELETE",
+    "deleteConfirmLabel": "Type {word} to confirm",
+    "deleteSubmit": "Delete forever",
+    "deleting": "Deleting…",
+    "deleteError": "Couldn't delete your account. Try again in a moment; your data hasn't changed.",
+    "cancel": "Cancel"
   }
 }

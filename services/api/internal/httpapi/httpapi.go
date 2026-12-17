@@ -36,6 +36,7 @@ import (
 	"kira/services/api/internal/importer"
 	"kira/services/api/internal/ledger"
 	"kira/services/api/internal/market"
+	"kira/services/api/internal/privacy"
 	"kira/services/api/internal/profile"
 	"kira/services/api/internal/reports"
 	"kira/services/api/internal/sim"
@@ -54,6 +55,7 @@ type Deps struct {
 	Feedback   *feedback.Feedback
 	Profile    *profile.Profile
 	Importer   *importer.Importer
+	Privacy    *privacy.Privacy
 	Auth       Authenticator
 	DemoUserID uuid.UUID
 	JobsSecret string // kosong = endpoint /internal/jobs mati
@@ -82,6 +84,8 @@ func Router(d Deps) http.Handler {
 	r.Route("/v1", func(r chi.Router) {
 		r.Use(s.authenticate)
 		r.Get("/me", s.getMe)
+		r.Delete("/me", s.deleteMe)
+		r.Get("/me/export", s.exportMe)
 		r.Post("/onboarding", s.completeOnboarding)
 		r.Get("/accounts", s.listAccounts)
 		r.Post("/accounts", s.createAccount)

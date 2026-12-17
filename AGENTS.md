@@ -10,6 +10,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
   - `profile`: pengaturan user + onboarding (`POST /v1/onboarding` sekali di akhir wizard, aman diulang: get-or-create per nama). Memanggil `ledger` & `budget`.
   - `importer`: impor mutasi CSV (`Parse` murni; `Preview` tandai sudah diimpor/mungkin dobel + saran kategori; `Commit` lewat `ledger.Record`, key `import:<akun>:<hash>`). Simpan pemetaan kolom per akun, bukan file.
   - `aiquota`: kuota pesan & budget asisten AI (per klien hash-IP, per hari, per bulan).
+  - `privacy`: ekspor JSON & hapus akun (UU PDP) lewat fungsi SQL `privacy.export_user` / `purge_user`; satu-satunya pengecualian ledger append-only. Pemakaian AI dianonimkan, bukan dihapus. Tabel baru ber-`user_id` wajib masuk `purge_user` (test memeriksa katalog).
   - `feedback`: masukan pengunjung (tanpa data pribadi, batas harian per hash-IP). `task feedback` untuk membacanya.
   - `auth`: verifikasi JWT dari Better Auth (kunci publik lewat view `auth.v_jwks`). Tabel `auth.*` lain milik Next.js.
   - `httpapi`: handler tipis + pemetaan error. `platform`: config, DB, transaksi.
@@ -23,6 +24,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
   - Anggaran: `features/budget` (`/budget?month=YYYY-MM`). Untuk user bersesi: editor amplop (budget per bulan, pindah dana dengan `Idempotency-Key`, ganti nama, urutan, arsip), editor aturan, kartu "Gaji masuk" (gaji ≤35 hari yang belum dijalankan) dengan Jalankan/Lewati, dan Batalkan di run terakhir.
   - Impor: `features/import` (`/transactions/import`). File dibaca di Go lewat server action (batas body 2 MB di `next.config.ts`), disimpan per 100 baris.
   - Onboarding: `features/onboarding` (wizard `/onboarding`); `OnboardingGate` di layout `(app)` mengarahkan user bersesi yang belum onboarding. Tulis-baca akun (tambah/ganti nama/arsip) hanya tampil untuk user bersesi; demo hanya-baca di Go.
+  - Pengaturan: `features/privacy` (`/settings`): unduh data (`/api/me/export`) dan hapus akun dengan konfirmasi ketik kata. Hanya user bersesi.
   - `features/kira`: asisten AI (route `app/api/chat`). Semua angka dari tool; LLM tidak menghitung (ADR 0005). Eval di `features/kira/evals` (`task eval`, hasil `docs/evals.md`).
 
 ## Perintah

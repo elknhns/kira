@@ -887,5 +887,29 @@
       "notFound": "Akun tidak ditemukan.",
       "generic": "Ada gangguan. Coba lagi; transaksi yang sudah tersimpan tidak akan dobel."
     }
+  },
+  "Settings": {
+    "title": "Pengaturan",
+    "link": "Pengaturan",
+    "privacyTitle": "Data & privasi",
+    "demoNote": "Mode demo memakai data contoh Raka. Masuk dengan akun undangan untuk mengunduh atau menghapus datamu sendiri.",
+    "signIn": "Masuk",
+    "exportTitle": "Unduh semua datamu",
+    "exportBody": "Satu file JSON berisi akun, transaksi, amplop, aturan gajian, dan pemakaian asisten AI. Password dan token login tidak ikut.",
+    "exportButton": "Unduh data (JSON)",
+    "deleteSection": "Hapus akun",
+    "deleteBody": "Menghapus akun dan semua datamu dari Kira secara permanen. Unduh datamu dulu kalau masih ingin menyimpannya.",
+    "deleteOpen": "Hapus akun…",
+    "deleteTitle": "Hapus akun secara permanen?",
+    "deleteWarning": "Tindakan ini tidak bisa dibatalkan. Yang dihapus:",
+    "deleteItemData": "Semua akun, saldo, transaksi, amplop, dan aturan gajian.",
+    "deleteItemLogin": "Login (email, Google, passkey) dan semua sesi.",
+    "deleteItemAi": "Pemakaian asisten AI tidak lagi terhubung ke kamu; hanya total anonim yang tersisa.",
+    "deleteWord": "HAPUS",
+    "deleteConfirmLabel": "Ketik {word} untuk konfirmasi",
+    "deleteSubmit": "Hapus selamanya",
+    "deleting": "Menghapus…",
+    "deleteError": "Akun gagal dihapus. Coba lagi sebentar lagi; datamu belum berubah.",
+    "cancel": "Batal"
   }
 }

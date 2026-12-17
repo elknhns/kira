@@ -105,6 +105,29 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
         default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteMe
+      summary: Hapus akun beserta SEMUA datanya (UU PDP), tidak bisa dibatalkan
+      description: >-
+        Hard delete semua schema milik user, termasuk login, sesi, dan passkey, dalam satu transaksi.
+        Aman diulang. Akun demo read-only: 403 DEMO_READ_ONLY.
+      responses:
+        "204": { description: Terhapus }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me/export:
+    get:
+      operationId: exportMe
+      summary: Unduh semua data user sebagai satu file JSON (UU PDP)
+      description: >-
+        Dokumen "kira-export" versi 1. Nominal berupa string. Rahasia login tidak ikut.
+        Akun demo: 403 DEMO_READ_ONLY.
+      responses:
+        "200":
+          description: File JSON (Content-Disposition attachment)
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/onboarding:
     post:
       operationId: completeOnboarding

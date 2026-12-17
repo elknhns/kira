@@ -19,6 +19,7 @@ import (
 	"kira/services/api/internal/ledger"
 	"kira/services/api/internal/market"
 	"kira/services/api/internal/platform"
+	"kira/services/api/internal/privacy"
 	"kira/services/api/internal/profile"
 	"kira/services/api/internal/reports"
 	"kira/services/api/internal/sim"
@@ -37,6 +38,7 @@ type App struct {
 	Feedback *feedback.Feedback
 	Profile  *profile.Profile
 	Importer *importer.Importer
+	Privacy  *privacy.Privacy
 	Handler  http.Handler
 }
 
@@ -56,9 +58,10 @@ func New(ctx context.Context, cfg platform.Config) (*App, error) {
 	a.Feedback = feedback.New(db, feedback.Limits{PerClientDaily: 5, TotalDaily: 300})
 	a.Profile = profile.New(db, a.Ledger, a.Budget)
 	a.Importer = importer.New(db, a.Ledger)
+	a.Privacy = privacy.New(db)
 	a.Handler = httpapi.Router(httpapi.Deps{
 		DB: db, Ledger: a.Ledger, Credit: a.Credit, Reports: a.Reports, Goals: a.Goals, Sim: a.Sim,
-		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Profile: a.Profile, Importer: a.Importer, Auth: auth.New(db), DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
+		Budget: a.Budget, Market: a.Market, Quota: a.Quota, Feedback: a.Feedback, Profile: a.Profile, Importer: a.Importer, Privacy: a.Privacy, Auth: auth.New(db), DemoUserID: cfg.DemoUserID, JobsSecret: cfg.JobsSecret,
 	})
 	return a, nil
 }

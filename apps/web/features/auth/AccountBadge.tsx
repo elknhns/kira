@@ -6,11 +6,11 @@ import { SignOutButton } from "./SignOutButton";
 
 /**
  * Tanpa sesi: badge "Demo" + tautan Masuk. Dengan sesi: nama user + Keluar
- * (+ Tambah passkey di sidebar; di HP lewat AccountFooter karena header sempit).
+ * (+ Tambah passkey & Pengaturan di sidebar; di HP lewat AccountFooter karena header sempit).
  * Membaca cookie, jadi selalu dirender di dalam <Suspense> (kerangka tetap prerender).
  */
 export async function AccountBadge({ compact = false }: { compact?: boolean }) {
-  const [session, t] = await Promise.all([getSession(), getTranslations("Header")]);
+  const [session, t, ts] = await Promise.all([getSession(), getTranslations("Header"), getTranslations("Settings")]);
   if (!session) {
     return (
       <span className="flex items-center gap-2">
@@ -29,12 +29,27 @@ export async function AccountBadge({ compact = false }: { compact?: boolean }) {
         <SignOutButton />
       </span>
       <AddPasskeyButton />
+      <SettingsLink label={ts("link")} />
     </div>
   );
 }
 
-/** Footer HP: Tambah passkey untuk user yang masuk (sidebar tidak ada di < 768 px). */
+/** Footer HP: Tambah passkey + Pengaturan untuk user yang masuk (sidebar tidak ada di < 768 px). */
 export async function AccountFooter() {
-  const session = await getSession();
-  return session ? <AddPasskeyButton className="items-center" /> : null;
+  const [session, ts] = await Promise.all([getSession(), getTranslations("Settings")]);
+  if (!session) return null;
+  return (
+    <div className="flex flex-col items-center">
+      <AddPasskeyButton className="items-center" />
+      <SettingsLink label={ts("link")} />
+    </div>
+  );
+}
+
+function SettingsLink({ label }: { label: string }) {
+  return (
+    <Link href="/settings" className="flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">
+      {label}
+    </Link>
+  );
 }
