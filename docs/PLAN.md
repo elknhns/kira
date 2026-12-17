@@ -1,7 +1,7 @@
 # Kira — Rencana Requirements (v5)
 
 > **Status:** v4.5 (semua keputusan besar sudah diambil), sekarang dalam bahasa Indonesia. Versi sebelumnya (v3, bahasa Inggris) ada di [archive/PLAN-v3-en.md](archive/PLAN-v3-en.md).
-> Milestone 1–8 (§6) selesai. Fase berikutnya: **beta tertutup** (§11).
+> Milestone 1–8 (§6) selesai. Fase sekarang: **beta tertutup** (§11): kode M9, M10 & M12 selesai, M11 kurang impor PDF, M13 sebagian (ekspor & hapus akun).
 > **Tech design:** [TECH_DESIGN.md](TECH_DESIGN.md) · **Prototype:** https://claude.ai/artifact/MFG2SCbtm7dyvfwJENkHSe
 
 ## Perubahan di v4
@@ -365,6 +365,16 @@ Persiapan yang sudah ikut terbayar di 8 minggu ini: desain mobile-first, engine 
 | **11** | Catat transaksi + impor mutasi | Pemasukan, pengeluaran, transfer; koreksi = jurnal balik; kategori; idempotency key; tambah cepat di HP; daftar + filter. **Impor mutasi** dari dua sumber yang menghasilkan baris mentah yang sama: **CSV** (pemetaan kolom disimpan per sumber) dan **e-statement PDF** (PDF teks, parser per bank dengan golden test dari contoh yang disamarkan; mulai dari bank yang dipakai user beta). Lalu satu jalur bersama: pratinjau sebelum masuk, idempotency key dari hash tanggal + nominal + keterangan supaya unggah ulang tidak dobel; file tidak disimpan | Mencatat satu pengeluaran di HP ≤ 10 detik; e-statement sebulan dari BCA (PDF) dan BRI (CSV) masuk tanpa duplikat |
 | **12** | Amplop & aturan gajian | Buat/ubah amplop dan aturan; **Run sungguhan** (bukan hanya dry-run) untuk user non-demo; budget bulanan | Gajian pertama user beta teralokasi lewat aturan |
 | **13** | Siap beta | Halaman privasi (UU PDP), **ekspor & hapus semua data**, kuota AI per user, backup/branch Neon, Sentry tanpa PII, undang gelombang pertama, metrik validasi (§8) | 10 user beta aktif; hapus akun terbukti menghapus semua schema |
+
+**Status per 18 Desember 2026** (dari kode di `main`, commit `577ffd7`):
+
+| Milestone | Status | Yang belum |
+|---|---|---|
+| **9** | Kode selesai | Verifikasi email & reset password (menunggu penyedia email + domain) |
+| **10** | Kode selesai | Target "< 3 menit" belum diukur |
+| **11** | **Sebagian**: transaksi & impor CSV selesai | Parser e-statement PDF (mulai dari BCA) |
+| **12** | Kode selesai | Kriteria "gajian pertama user beta" menunggu undangan |
+| **13** | **Sebagian**: ekspor JSON & hapus akun selesai (`/settings`, pemakaian AI dianonimkan). Sentry tanpa PII sudah ada sejak minggu 7, tinggal diverifikasi | Halaman privasi, kuota AI per user (sekarang per `user_id` + hash IP: daftar ulang = kuota baru), backup/branch Neon, metrik validasi, undangan gelombang pertama. Belum ditangani: jawaban AI yang masih di-stream saat hapus akun bisa mencatat satu baris pemakaian lagi |
 
 **Estimasi:** ±6,5 minggu (impor CSV + PDF menambah ±1 minggu di M11) dengan asumsi jam kerja yang sama (§6).
 

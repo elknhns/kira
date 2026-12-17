@@ -95,12 +95,12 @@ A finance app has to earn trust before it asks for data, so the defaults are con
 
 ## 6. What I cut, and what comes next
 
-The plan was eight weeks for roughly half of the full scope. These were cut on purpose, in this order of value:
+The plan was eight weeks for roughly half of the full scope. These were cut on purpose, in this order of value. Work on a closed beta has since picked some of them up:
 
-1. **Accounts and real data entry** (auth is designed, not built): the biggest gap between a demo and a product.
+1. **Accounts and real data entry**: the biggest gap between a demo and a product. *Now built for the closed beta:* invite-only login, onboarding, recording and correcting transactions, and editable envelopes and payday rules. Data export and account deletion are built too; a privacy page is still to come before anyone is invited.
 2. **AI proposes, user confirms**: let Kira draft a transaction or a rule as a confirmation card instead of only answering.
-3. **CSV import** from bank statements, the realistic way people would start.
-4. **Scheduled payday rules** and month rollover.
+3. **Bank statement import**, the realistic way people would start. *CSV is now built*, with a preview and duplicate detection; PDF statements are next.
+4. **Scheduled payday rules** and month rollover. Rules can now run for real, but only after the user confirms.
 5. **Installable PWA**, then a store app only if the validation signals below say people want one.
 6. Debt payoff strategies (avalanche vs. snowball) and AI memory across sessions.
 
