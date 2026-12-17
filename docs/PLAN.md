@@ -1,7 +1,7 @@
 # Kira — Rencana Requirements (v5)
 
 > **Status:** v4.5 (semua keputusan besar sudah diambil), sekarang dalam bahasa Indonesia. Versi sebelumnya (v3, bahasa Inggris) ada di [archive/PLAN-v3-en.md](archive/PLAN-v3-en.md).
-> Milestone 1–8 (§6) selesai. Fase sekarang: **beta tertutup** (§11): kode M9, M10 & M12 selesai, M11 kurang impor PDF, M13 sebagian (ekspor & hapus akun).
+> Milestone 1–8 (§6) selesai. Fase sekarang: **beta tertutup** (§11): kode M9, M10 & M12 selesai, M11 kurang impor PDF, M13 sebagian (ekspor & hapus akun, kuota AI per user, halaman privasi).
 > **Tech design:** [TECH_DESIGN.md](TECH_DESIGN.md) · **Prototype:** https://claude.ai/artifact/MFG2SCbtm7dyvfwJENkHSe
 
 ## Perubahan di v4
@@ -374,7 +374,7 @@ Persiapan yang sudah ikut terbayar di 8 minggu ini: desain mobile-first, engine 
 | **10** | Kode selesai | Target "< 3 menit" belum diukur |
 | **11** | **Sebagian**: transaksi & impor CSV selesai | Parser e-statement PDF (mulai dari BCA) |
 | **12** | Kode selesai | Kriteria "gajian pertama user beta" menunggu undangan |
-| **13** | **Sebagian**: ekspor JSON & hapus akun selesai (`/settings`, pemakaian AI dianonimkan); kuota AI per user (30 pesan/hari, US$1/bulan; demo tetap per hash IP). Sentry tanpa PII sudah ada sejak minggu 7, tinggal diverifikasi | Halaman privasi, backup/branch Neon, metrik validasi, undangan gelombang pertama. Belum ditangani: jawaban AI yang masih di-stream saat hapus akun bisa mencatat satu baris pemakaian lagi |
+| **13** | **Sebagian**: ekspor JSON & hapus akun selesai (`/settings`, pemakaian AI dianonimkan); kuota AI per user (30 pesan/hari, US$1/bulan; demo tetap per hash IP); halaman `/privacy` (id/en, kontak WhatsApp pengelola). Sentry tanpa PII sudah ada sejak minggu 7, tinggal diverifikasi | Tinjau teks privasi (sebaiknya oleh yang paham hukum; janji: notifikasi kebocoran, pemberitahuan perubahan), backup/branch Neon, metrik validasi, undangan gelombang pertama. Belum ditangani: jawaban AI yang masih di-stream saat hapus akun bisa mencatat satu baris pemakaian lagi |
 
 **Estimasi:** ±6,5 minggu (impor CSV + PDF menambah ±1 minggu di M11) dengan asumsi jam kerja yang sama (§6).
 

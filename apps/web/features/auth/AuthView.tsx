@@ -20,6 +20,7 @@ const secondary = "min-h-11 rounded-full border border-line px-5 text-sm font-bo
  */
 export function AuthView({ googleEnabled }: { googleEnabled: boolean }) {
   const t = useTranslations("Auth");
+  const tp = useTranslations("Privacy");
   const locale = useLocale();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
@@ -132,7 +133,10 @@ export function AuthView({ googleEnabled }: { googleEnabled: boolean }) {
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </section>
 
-      <Link href="/" className="self-center text-sm font-semibold text-primary hover:underline">{t("backToDemo")}</Link>
+      <div className="flex items-center justify-center gap-4">
+        <Link href="/" className="flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">{t("backToDemo")}</Link>
+        <Link href="/privacy" className="flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">{tp("privacyLink")}</Link>
+      </div>
     </main>
   );
 }

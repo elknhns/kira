@@ -14,6 +14,7 @@ import { isActive, NAV_ITEMS } from "./items";
 export function Sidebar({ account }: { account: ReactNode }) {
   const t = useTranslations("Nav");
   const th = useTranslations("Header");
+  const tp = useTranslations("Privacy");
   const pathname = usePathname();
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface px-4 py-6 md:flex">
@@ -46,6 +47,9 @@ export function Sidebar({ account }: { account: ReactNode }) {
         <FeedbackButton className="px-1" />
         <Link href="/about" className="flex min-h-11 items-center rounded-sm px-1 text-sm font-semibold text-primary hover:underline">
           {th("about")}
+        </Link>
+        <Link href="/privacy" className="flex min-h-11 items-center rounded-sm px-1 text-sm font-semibold text-primary hover:underline">
+          {tp("privacyLink")}
         </Link>
         {account}
         <div className="flex items-center gap-2">

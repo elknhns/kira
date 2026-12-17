@@ -74,6 +74,24 @@ for (const locale of ["id", "en"] as const) {
   });
 }
 
+for (const locale of ["id", "en"] as const) {
+  test(`${locale}/privacy policy renders with a contact link and passes axe`, async ({ page }) => {
+    const res = await page.goto(`/${locale}/privacy`);
+    expect(res?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1, name: locale === "id" ? "Kebijakan privasi" : "Privacy policy" })).toBeVisible();
+    const wa = page.getByRole("link", { name: locale === "id" ? "Hubungi lewat WhatsApp" : "Contact on WhatsApp" });
+    await expect(wa).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+\?text=/);
+    await expectNoSeriousA11yIssues(page);
+  });
+}
+
+test("settings in demo mode asks to sign in instead of offering export or delete", async ({ page }) => {
+  await page.goto("/id/settings");
+  await expect(page.getByRole("heading", { name: "Data & privasi" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Hapus akun/ })).toHaveCount(0);
+  await expectNoSeriousA11yIssues(page);
+});
+
 test("root redirects to a locale", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/(id|en)$/);

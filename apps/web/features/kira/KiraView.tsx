@@ -5,6 +5,7 @@ import { CONSENT_KEY } from "./consent";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { Card, PageTitle } from "@/components/ui/Card";
 import type { AppLocale } from "@/lib/money";
 import { BudgetCard, CashflowCard, DebtsCard, GoalsCard, MarketCard, NetWorthCard, ProjectionCard, HealthCard, MonteCarloCard } from "./ToolCards";
@@ -48,6 +49,7 @@ export function KiraView({ locale }: { locale: AppLocale }) {
 
 function Consent({ onAccept, pending }: { onAccept: () => void; pending: boolean }) {
   const t = useTranslations("Kira");
+  const tp = useTranslations("Privacy");
   return (
     <Card aria-labelledby="consent-title" className={`flex flex-col gap-4 ${pending ? "ai-consent-pending" : ""}`}>
       <h2 id="consent-title" className="font-extrabold">{t("consentTitle")}</h2>
@@ -57,6 +59,7 @@ function Consent({ onAccept, pending }: { onAccept: () => void; pending: boolean
         <li>{t("consentStorage")}</li>
         <li>{t("consentAdvice")}</li>
       </ul>
+      <Link href="/privacy" className="w-fit text-sm font-semibold text-primary hover:underline">{tp("privacyLink")}</Link>
       <button type="button" onClick={onAccept} className="flex min-h-11 w-fit items-center rounded-full bg-primary px-5 text-sm font-bold text-on-primary">
         {t("consentAccept")}
       </button>

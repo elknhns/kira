@@ -24,7 +24,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
   - Anggaran: `features/budget` (`/budget?month=YYYY-MM`). Untuk user bersesi: editor amplop (budget per bulan, pindah dana dengan `Idempotency-Key`, ganti nama, urutan, arsip), editor aturan, kartu "Gaji masuk" (gaji ≤35 hari yang belum dijalankan) dengan Jalankan/Lewati, dan Batalkan di run terakhir.
   - Impor: `features/import` (`/transactions/import`). File dibaca di Go lewat server action (batas body 2 MB di `next.config.ts`), disimpan per 100 baris.
   - Onboarding: `features/onboarding` (wizard `/onboarding`); `OnboardingGate` di layout `(app)` mengarahkan user bersesi yang belum onboarding. Tulis-baca akun (tambah/ganti nama/arsip) hanya tampil untuk user bersesi; demo hanya-baca di Go.
-  - Pengaturan: `features/privacy` (`/settings`): unduh data (`/api/me/export`) dan hapus akun dengan konfirmasi ketik kata. Hanya user bersesi.
+  - Pengaturan & privasi: `features/privacy` (`/settings`: unduh data lewat `/api/me/export`, hapus akun dengan konfirmasi ketik kata, hanya user bersesi; `/privacy`: kebijakan privasi UU PDP). Teks kebijakan harus cocok dengan kode: data yang disimpan, pemroses pihak ketiga, atau perilaku hapus akun berubah → perbarui namespace `Privacy` + tanggalnya.
   - `features/kira`: asisten AI (route `app/api/chat`). Semua angka dari tool; LLM tidak menghitung (ADR 0005). Eval di `features/kira/evals` (`task eval`, hasil `docs/evals.md`).
 
 ## Perintah

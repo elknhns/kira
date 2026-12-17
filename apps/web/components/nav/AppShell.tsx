@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { BottomNav } from "./BottomNav";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -14,6 +15,7 @@ import { Sidebar } from "./Sidebar";
  * Komponen yang membaca URL (pathname, query) dibungkus Suspense supaya kerangka tetap bisa di-prerender.
  */
 export function AppShell({ children }: { children: ReactNode }) {
+  const tp = useTranslations("Privacy");
   return (
     <div className="min-h-dvh md:flex">
       <Suspense fallback={<div className="hidden w-60 shrink-0 border-r border-line bg-surface md:block" />}>
@@ -41,6 +43,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Di HP sidebar tidak ada: tombol feedback di akhir halaman. Ruang bawah ekstra untuk tombol + Tambah cepat. */}
           <footer className="flex flex-col items-center border-t border-line pt-2 md:hidden">
             <FeedbackButton />
+            <Link href="/privacy" className="flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">
+              {tp("privacyLink")}
+            </Link>
             <Suspense fallback={null}>
               <AccountFooter />
             </Suspense>

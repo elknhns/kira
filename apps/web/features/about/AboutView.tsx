@@ -5,11 +5,11 @@ import { Link } from "@/i18n/navigation";
 import { ArrowRightIcon, WhatsAppIcon } from "@/components/icons";
 import { LanguageToggle } from "@/components/nav/LanguageToggle";
 import type { Locale } from "@/i18n/routing";
+import { whatsappUrl } from "@/lib/contact";
 
 // Halaman pitch (portofolio): sama dengan desain landing page dan deck. Angka di bagian
 // "Masalah" adalah kutipan statistik bersumber (bukan uang yang dihitung app); sumbernya di bawah.
 
-const WHATSAPP = "6289636693644";
 const GITHUB = "https://github.com/elknhns/kira";
 const CASE_STUDY = `${GITHUB}/blob/main/docs/CASE_STUDY.md`;
 
@@ -59,7 +59,7 @@ function SourceRef({ n, t, dark = false }: { n: number; t: T; dark?: boolean }) 
 }
 
 function Ctas({ t }: { t: T }) {
-  const wa = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(t("whatsappMessage"))}`;
+  const wa = whatsappUrl(t("whatsappMessage"));
   return (
     <div className="flex flex-wrap gap-3">
       <Link href="/"

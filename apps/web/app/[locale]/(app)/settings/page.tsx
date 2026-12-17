@@ -52,6 +52,9 @@ async function Privacy() {
         <p className="text-sm text-muted">{t("deleteBody")}</p>
         <DeleteAccount />
       </Card>
+      <Link href="/privacy" className="flex min-h-11 w-fit items-center text-sm font-bold text-primary hover:underline">
+        {t("privacyPolicy")}
+      </Link>
     </>
   );
 }

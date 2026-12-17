@@ -561,9 +561,9 @@
     "metaTitle": "Ask Kira",
     "subtitle": "Planning and financial-education assistant. Every number comes from Kira's data and simulation engine, not from the AI's guesses.",
     "consentTitle": "Before you start",
-    "consentData": "Only summaries and aggregate figures from Raka's demo data are sent to the AI (e.g. total assets, installment ratio, simulation results). No account numbers, card numbers or raw transactions.",
+    "consentData": "Only your question and a summary of aggregate numbers from the data you are viewing (Raka's sample data in demo mode, or your own data once signed in) are sent to the AI, e.g. total assets, installment ratio, simulation results. No account numbers, card numbers or raw transactions.",
     "consentModel": "Answers are written by Claude (Anthropic) via Vercel AI Gateway.",
-    "consentStorage": "Kira doesn't store your conversation. It only records message count, tokens and cost per day, per visitor, using a hashed IP. Messages per day are limited.",
+    "consentStorage": "Kira does not store conversations. Only the number of messages, tokens and cost per day are recorded: per account once signed in, or per visitor with a hashed IP in demo mode. Messages are limited. Details in the Privacy policy.",
     "consentAdvice": "Kira helps with planning and education, not investment advice: it never recommends a specific product, stock or fund.",
     "consentAccept": "Agree and start",
     "startersTitle": "Try asking",
@@ -911,6 +911,93 @@
     "deleteSubmit": "Delete forever",
     "deleting": "Deleting…",
     "deleteError": "Couldn't delete your account. Try again in a moment; your data hasn't changed.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "privacyPolicy": "Read the privacy policy"
+  },
+  "Privacy": {
+    "metaTitle": "Privacy policy · Kira",
+    "metaDescription": "What data Kira keeps, why, who processes it, and how to download or delete it.",
+    "title": "Privacy policy",
+    "updated": "Effective 18 December 2026",
+    "intro": "Kira is a personal project in closed beta. This page explains what data is kept, why, who else processes it, and your rights under Indonesia's Personal Data Protection Law (Law No. 27 of 2022, UU PDP).",
+    "back": "Back to Kira",
+    "contactCta": "Contact on WhatsApp",
+    "contactMessage": "Hi, I'd like to make a request about my personal data in Kira.",
+    "settingsCta": "Open Settings",
+    "sections": [
+      {
+        "title": "Who manages your data",
+        "body": "Kira's data controller is {owner}, an individual (not yet a registered business). Send questions, data requests or complaints via WhatsApp below."
+      },
+      {
+        "title": "Data kept when you have an account",
+        "items": [
+          "Sign-in: name, email and how you sign in (a hashed password, a Google account, or a passkey's public key).",
+          "Sign-in sessions: IP address and browser/device type at sign-in, to keep your account secure. Removed when you sign out or delete your account.",
+          "Financial data you enter yourself: accounts and balances, transactions, categories, budget envelopes, payday rules, payday date and expected income.",
+          "Statement import: uploaded files are only read for the preview and are not stored. Only your column choices per account are remembered.",
+          "AI assistant: number of messages, tokens and cost per day, to cap costs. Conversations are not stored."
+        ]
+      },
+      {
+        "title": "Data from demo visitors",
+        "items": [
+          "Demo mode uses sample data (the Raka persona), not yours.",
+          "For the AI assistant's daily limit and the feedback button, your IP address is turned into a hash with a secret key; the IP itself is not stored.",
+          "Cookie-free visit statistics: only which page was opened, with no identity that can be tracked across days."
+        ]
+      },
+      {
+        "title": "What the data is used for",
+        "items": [
+          "Running Kira for you: recording, computing balances and budgets, simulations, and answering questions in the AI assistant.",
+          "Keeping things secure and capping costs (daily and monthly AI message limits).",
+          "Fixing errors. Error reports contain no user data, chat content or form input."
+        ],
+        "note": "Your data is not sold, not used for ads, and not used by Kira to train AI models."
+      },
+      {
+        "title": "Others who process it",
+        "items": [
+          "Vercel: app hosting and cookie-free visit statistics.",
+          "Neon: the database where your data is stored.",
+          "Vercel AI Gateway and Anthropic (Claude): receive your question and a summary of numbers (e.g. total assets, installment ratio, simulation results) when you ask the assistant. No account numbers, card numbers or raw transaction lists.",
+          "Sentry: technical error reports, without user data.",
+          "Google: only if you choose to sign in with Google."
+        ],
+        "note": "These services' servers may be outside Indonesia, so your data may be processed abroad."
+      },
+      {
+        "title": "How long it is kept",
+        "items": [
+          "For as long as your account is active.",
+          "When you delete your account, all your data is deleted immediately, including your sign-in and every session. AI usage is merged into anonymous totals no longer linked to you. Your invite code stays marked as used, without the email.",
+          "Automatic backups kept by the database provider are removed when their retention period ends."
+        ]
+      },
+      {
+        "title": "Your rights",
+        "items": [
+          "Download all your data as a JSON file: Settings › Download data.",
+          "Correct your data: edit it in the app (transactions are corrected with a reversing entry so the history stays clear).",
+          "Delete your account and all data: Settings › Delete account.",
+          "Stop using the AI assistant at any time; without questions, nothing is sent to the AI.",
+          "Ask questions or complain through the contact above."
+        ]
+      },
+      {
+        "title": "Security",
+        "items": [
+          "Connections are always encrypted (HTTPS), and passwords are stored as hashes.",
+          "Every data request is limited to your own account, and this is tested automatically on every code change.",
+          "If a data breach affects your data, you will be notified."
+        ]
+      },
+      {
+        "title": "Changes to this policy",
+        "body": "If this policy changes, the date above is updated. Important changes are announced in the app before they take effect."
+      }
+    ],
+    "privacyLink": "Privacy policy"
   }
 }

@@ -561,9 +561,9 @@
     "metaTitle": "Tanya Kira",
     "subtitle": "Asisten perencanaan & edukasi keuangan. Semua angka dihitung dari data dan engine simulasi Kira, bukan ditebak AI.",
     "consentTitle": "Sebelum mulai",
-    "consentData": "Yang dikirim ke AI hanya ringkasan dan angka agregat dari data demo Raka (mis. total aset, rasio cicilan, hasil simulasi). Tidak ada nomor rekening, nomor kartu, atau mutasi mentah.",
+    "consentData": "Yang dikirim ke AI hanya pertanyaanmu serta ringkasan dan angka agregat dari data yang sedang kamu lihat (data contoh Raka di mode demo, atau datamu sendiri setelah masuk), mis. total aset, rasio cicilan, hasil simulasi. Tidak ada nomor rekening, nomor kartu, atau mutasi mentah.",
     "consentModel": "Jawaban dibuat oleh Claude (Anthropic) lewat Vercel AI Gateway.",
-    "consentStorage": "Kira tidak menyimpan isi percakapan. Yang dicatat hanya jumlah pesan, token, dan biaya per hari, dihitung per pengunjung dengan IP yang di-hash. Jumlah pesan per hari dibatasi.",
+    "consentStorage": "Kira tidak menyimpan isi percakapan. Yang dicatat hanya jumlah pesan, token, dan biaya per hari: per akun setelah masuk, atau per pengunjung dengan IP yang di-hash di mode demo. Jumlah pesan dibatasi. Detail di halaman Kebijakan privasi.",
     "consentAdvice": "Kira membantu perencanaan dan edukasi, bukan nasihat investasi: Kira tidak merekomendasikan produk, saham, atau reksa dana tertentu.",
     "consentAccept": "Setuju dan mulai",
     "startersTitle": "Coba tanya",
@@ -911,6 +911,93 @@
     "deleteSubmit": "Hapus selamanya",
     "deleting": "Menghapus…",
     "deleteError": "Akun gagal dihapus. Coba lagi sebentar lagi; datamu belum berubah.",
-    "cancel": "Batal"
+    "cancel": "Batal",
+    "privacyPolicy": "Baca kebijakan privasi"
+  },
+  "Privacy": {
+    "metaTitle": "Kebijakan privasi · Kira",
+    "metaDescription": "Data apa yang disimpan Kira, untuk apa, siapa yang memprosesnya, dan cara mengunduh atau menghapusnya.",
+    "title": "Kebijakan privasi",
+    "updated": "Berlaku sejak 18 Desember 2026",
+    "intro": "Kira adalah proyek pribadi dalam tahap beta tertutup. Halaman ini menjelaskan data apa yang disimpan, untuk apa, siapa yang ikut memprosesnya, dan apa hakmu sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP).",
+    "back": "Kembali ke Kira",
+    "contactCta": "Hubungi lewat WhatsApp",
+    "contactMessage": "Halo, saya ingin mengajukan permintaan terkait data pribadi saya di Kira.",
+    "settingsCta": "Buka Pengaturan",
+    "sections": [
+      {
+        "title": "Siapa yang mengelola datamu",
+        "body": "Pengendali data Kira adalah {owner}, perorangan (belum berbadan usaha). Pertanyaan, permintaan data, atau keluhan bisa dikirim lewat WhatsApp di bawah ini."
+      },
+      {
+        "title": "Data yang disimpan kalau kamu punya akun",
+        "items": [
+          "Login: nama, email, dan cara masuk (password yang disimpan dalam bentuk hash, akun Google, atau kunci publik passkey).",
+          "Sesi login: alamat IP dan jenis browser/perangkat saat masuk, untuk menjaga keamanan akun. Terhapus saat kamu keluar atau menghapus akun.",
+          "Data keuangan yang kamu masukkan sendiri: akun dan saldo, transaksi, kategori, amplop anggaran, aturan gajian, tanggal gajian, dan perkiraan gaji.",
+          "Impor mutasi: file yang kamu unggah hanya dibaca untuk pratinjau dan tidak disimpan. Yang diingat hanya pilihan kolom per akun.",
+          "Asisten AI: jumlah pesan, token, dan biaya per hari, untuk membatasi biaya. Isi percakapan tidak disimpan."
+        ]
+      },
+      {
+        "title": "Data pengunjung mode demo",
+        "items": [
+          "Mode demo memakai data contoh (persona Raka), bukan datamu.",
+          "Untuk batas harian asisten AI dan tombol masukan, alamat IP diubah menjadi hash dengan kunci rahasia; IP aslinya tidak disimpan.",
+          "Statistik kunjungan tanpa cookie: hanya halaman yang dibuka, tanpa identitas yang bisa dilacak lintas hari."
+        ]
+      },
+      {
+        "title": "Untuk apa datanya dipakai",
+        "items": [
+          "Menjalankan fitur Kira untukmu: mencatat, menghitung saldo dan anggaran, simulasi, dan menjawab pertanyaan di asisten AI.",
+          "Menjaga keamanan dan membatasi biaya (batas pesan AI per hari dan per bulan).",
+          "Memperbaiki error. Laporan error tidak memuat data user, isi chat, atau isi form."
+        ],
+        "note": "Datamu tidak dijual, tidak dipakai untuk iklan, dan tidak dipakai melatih model AI oleh Kira."
+      },
+      {
+        "title": "Pihak lain yang ikut memproses",
+        "items": [
+          "Vercel: hosting aplikasi dan statistik kunjungan tanpa cookie.",
+          "Neon: database tempat datamu disimpan.",
+          "Vercel AI Gateway dan Anthropic (Claude): menerima pertanyaanmu dan ringkasan angka (mis. total aset, rasio cicilan, hasil simulasi) saat kamu bertanya ke asisten. Tidak ada nomor rekening, nomor kartu, atau daftar mutasi mentah.",
+          "Sentry: laporan error teknis, tanpa data user.",
+          "Google: hanya kalau kamu memilih masuk dengan Google."
+        ],
+        "note": "Server layanan-layanan ini dapat berada di luar Indonesia, jadi datamu bisa diproses di luar negeri."
+      },
+      {
+        "title": "Berapa lama disimpan",
+        "items": [
+          "Selama akunmu aktif.",
+          "Saat kamu menghapus akun, semua datamu dihapus seketika, termasuk login dan semua sesi. Pemakaian AI digabung menjadi total anonim yang tidak lagi terhubung ke kamu. Kode undangan tetap tercatat terpakai, tanpa email.",
+          "Salinan cadangan otomatis milik penyedia database ikut terhapus saat masa simpannya habis."
+        ]
+      },
+      {
+        "title": "Hakmu",
+        "items": [
+          "Mengunduh semua datamu sebagai file JSON: Pengaturan › Unduh data.",
+          "Memperbaiki data: ubah langsung di aplikasi (transaksi dikoreksi dengan jurnal balik supaya riwayatnya tetap jelas).",
+          "Menghapus akun dan semua data: Pengaturan › Hapus akun.",
+          "Berhenti memakai asisten AI kapan saja; tanpa pertanyaan, tidak ada data yang dikirim ke AI.",
+          "Mengajukan pertanyaan atau keluhan lewat kontak di atas."
+        ]
+      },
+      {
+        "title": "Keamanan",
+        "items": [
+          "Koneksi selalu terenkripsi (HTTPS), dan password disimpan dalam bentuk hash.",
+          "Setiap permintaan data dibatasi ke akunmu sendiri, dan ini diuji otomatis setiap ada perubahan kode.",
+          "Kalau terjadi kebocoran data yang menyangkut datamu, kamu akan diberi tahu."
+        ]
+      },
+      {
+        "title": "Perubahan kebijakan",
+        "body": "Kalau kebijakan ini berubah, tanggal di atas ikut diperbarui. Perubahan penting akan diberitahukan di aplikasi sebelum berlaku."
+      }
+    ],
+    "privacyLink": "Kebijakan privasi"
   }
 }
