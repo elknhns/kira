@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { authClient } from "@/lib/auth/client";
+import { loadAuthClient } from "@/lib/auth/lazy-client";
 
 type Status = "idle" | "added" | "failed";
 
@@ -15,10 +15,14 @@ export function AddPasskeyButton({ className = "" }: { className?: string }) {
   const [status, setStatus] = useState<Status>("idle");
   const [pending, start] = useTransition();
 
+  // Muat lebih dulu (tombol ini hanya ada untuk user yang masuk): browser mensyaratkan dialog passkey
+  // terbuka tak lama setelah klik, jadi jangan menunggu unduhan di dalam klik.
+  useEffect(() => void loadAuthClient().catch(() => undefined), []);
+
   const add = () =>
     start(async () => {
       // Batal di dialog sistem juga berakhir di sini sebagai error: pesannya netral, bukan "gagal".
-      const { error } = await authClient.passkey.addPasskey();
+      const { error } = await (await loadAuthClient()).passkey.addPasskey();
       setStatus(error ? "failed" : "added");
     });
 

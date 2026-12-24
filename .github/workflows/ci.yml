@@ -135,7 +135,9 @@ jobs:
           cat api.log; exit 1
       - run: pnpm install --frozen-lockfile
       - name: Build + jalankan web
+        # Better Auth menolak jalan di build produksi tanpa secret; database CI selalu baru, jadi cukup acak.
         run: |
+          export BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
           pnpm --filter web build
           pnpm --filter web start > web.log 2>&1 &
           for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/id && exit 0; sleep 1; done

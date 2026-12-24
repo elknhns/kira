@@ -17,7 +17,8 @@ export async function AccountBadge({ compact = false }: { compact?: boolean }) {
         <span title={t("demo")} className="rounded-input bg-warn-bg px-2 py-1 text-[11px] font-bold text-warn-fg md:px-2.5 md:py-1.5 md:text-xs">
           {t("demoShort")}
         </span>
-        <Link href="/login" className="flex min-h-11 items-center text-sm font-bold text-primary hover:underline">{t("signIn")}</Link>
+        {/* Tanpa prefetch: halaman login membawa klien auth (~17 KB) ke setiap halaman demo. */}
+        <Link href="/login" prefetch={false} className="flex min-h-11 items-center text-sm font-bold text-primary hover:underline">{t("signIn")}</Link>
       </span>
     );
   }

@@ -2,13 +2,13 @@
 
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import { authClient } from "@/lib/auth/client";
+import { loadAuthClient } from "@/lib/auth/lazy-client";
 
 export function SignOutButton() {
   const t = useTranslations("Auth");
   const router = useRouter();
   const signOut = async () => {
-    await authClient.signOut();
+    await (await loadAuthClient()).signOut();
     router.refresh(); // kembali ke data demo
   };
   return (
