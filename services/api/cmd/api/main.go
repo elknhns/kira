@@ -11,6 +11,7 @@ import (
 	"github.com/getsentry/sentry-go"
 
 	"kira/services/api/internal/app"
+	"kira/services/api/internal/httpapi"
 	"kira/services/api/internal/platform"
 )
 
@@ -22,10 +23,7 @@ func main() {
 		os.Exit(1)
 	}
 	// Tanpa DSN, sentry.Init tetap aman: event dibuang (client no-op).
-	if err := sentry.Init(sentry.ClientOptions{
-		Dsn: cfg.SentryDSN, Environment: cfg.SentryEnv, Release: cfg.SentryRelease, ServerName: "kira-api",
-		SendDefaultPII: false, // header & IP tidak dikirim (TD §14)
-	}); err != nil {
+	if err := sentry.Init(httpapi.SentryOptions(cfg.SentryDSN, cfg.SentryEnv, cfg.SentryRelease)); err != nil {
 		slog.Warn("sentry tidak aktif", "err", err)
 	}
 	defer sentry.Flush(2 * time.Second)

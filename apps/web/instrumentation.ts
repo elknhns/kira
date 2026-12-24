@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
-import { SENTRY_DATA_COLLECTION } from "@/lib/sentry";
+import { SENTRY_PRIVACY } from "@/lib/sentry";
 
 // Error monitoring di server Next.js (route handler, RSC, proxy). Lihat instrumentation-client.ts.
 export function register() {
@@ -9,7 +9,7 @@ export function register() {
     enabled: Boolean(dsn),
     environment: process.env.VERCEL_ENV ?? "development",
     release: process.env.VERCEL_GIT_COMMIT_SHA,
-    dataCollection: SENTRY_DATA_COLLECTION,
+    ...SENTRY_PRIVACY,
     tracesSampleRate: 0,
   });
 }

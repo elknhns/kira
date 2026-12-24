@@ -918,7 +918,7 @@
     "metaTitle": "Privacy policy · Kira",
     "metaDescription": "What data Kira keeps, why, who processes it, and how to download or delete it.",
     "title": "Privacy policy",
-    "updated": "Effective 18 December 2026",
+    "updated": "Effective 25 December 2026",
     "intro": "Kira is a personal project in closed beta. This page explains what data is kept, why, who else processes it, and your rights under Indonesia's Personal Data Protection Law (Law No. 27 of 2022, UU PDP).",
     "back": "Back to Kira",
     "contactCta": "Contact on WhatsApp",
@@ -962,7 +962,7 @@
           "Vercel: app hosting and cookie-free visit statistics.",
           "Neon: the database where your data is stored.",
           "Vercel AI Gateway and Anthropic (Claude): receive your question and a summary of numbers (e.g. total assets, installment ratio, simulation results) when you ask the assistant. No account numbers, card numbers or raw transaction lists.",
-          "Sentry: technical error reports, without user data.",
+          "Sentry: technical error reports, without your account or financial data. Sentry may record an approximate city from the browser connection; the IP address is not kept in the report.",
           "Google: only if you choose to sign in with Google."
         ],
         "note": "These services' servers may be outside Indonesia, so your data may be processed abroad."

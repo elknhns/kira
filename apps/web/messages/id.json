@@ -918,7 +918,7 @@
     "metaTitle": "Kebijakan privasi · Kira",
     "metaDescription": "Data apa yang disimpan Kira, untuk apa, siapa yang memprosesnya, dan cara mengunduh atau menghapusnya.",
     "title": "Kebijakan privasi",
-    "updated": "Berlaku sejak 18 Desember 2026",
+    "updated": "Berlaku sejak 25 Desember 2026",
     "intro": "Kira adalah proyek pribadi dalam tahap beta tertutup. Halaman ini menjelaskan data apa yang disimpan, untuk apa, siapa yang ikut memprosesnya, dan apa hakmu sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP).",
     "back": "Kembali ke Kira",
     "contactCta": "Hubungi lewat WhatsApp",
@@ -962,7 +962,7 @@
           "Vercel: hosting aplikasi dan statistik kunjungan tanpa cookie.",
           "Neon: database tempat datamu disimpan.",
           "Vercel AI Gateway dan Anthropic (Claude): menerima pertanyaanmu dan ringkasan angka (mis. total aset, rasio cicilan, hasil simulasi) saat kamu bertanya ke asisten. Tidak ada nomor rekening, nomor kartu, atau daftar mutasi mentah.",
-          "Sentry: laporan error teknis, tanpa data user.",
+          "Sentry: laporan error teknis, tanpa data akun atau keuanganmu. Sentry dapat mencatat perkiraan kota dari koneksi browser; alamat IP-nya tidak disimpan di laporan.",
           "Google: hanya kalau kamu memilih masuk dengan Google."
         ],
         "note": "Server layanan-layanan ini dapat berada di luar Indonesia, jadi datamu bisa diproses di luar negeri."

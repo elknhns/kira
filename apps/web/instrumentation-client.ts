@@ -8,12 +8,12 @@ const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 if (dsn) {
   let sdk: Promise<typeof import("@sentry/nextjs")> | undefined;
   const load = () =>
-    (sdk ??= Promise.all([import("@sentry/nextjs"), import("@/lib/sentry")]).then(([Sentry, { SENTRY_DATA_COLLECTION }]) => {
+    (sdk ??= Promise.all([import("@sentry/nextjs"), import("@/lib/sentry")]).then(([Sentry, { SENTRY_PRIVACY }]) => {
       Sentry.init({
         dsn,
         environment: process.env.NEXT_PUBLIC_VERCEL_ENV ?? "development",
         release: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
-        dataCollection: SENTRY_DATA_COLLECTION,
+        ...SENTRY_PRIVACY,
         tracesSampleRate: 0,
         // Error global sudah ditangkap listener di bawah; tanpa ini error yang sama terkirim dua kali.
         integrations: (defaults) => defaults.filter((i) => i.name !== "GlobalHandlers"),
