@@ -1051,6 +1051,7 @@ Semua job memanggil `POST /internal/jobs/*` di Go API dengan secret; Go API yang
 - **AI:** butuh persetujuan; hanya ringkasan data yang dikirim; isi percakapan tidak disimpan di MVP.
 - **Analytics & feedback:** tanpa cookie, tanpa email/nama/IP mentah; query string tidak pernah dikirim ke analytics maupun disimpan bersama feedback (§15).
 - **UU PDP:** halaman privasi menjelaskan data apa yang disimpan, ada tombol ekspor JSON dan hapus akun (hard delete per user, termasuk ledger milik user itu: satu-satunya pengecualian aturan append-only, dijalankan oleh role khusus).
+- **Backup:** branch Neon harian, terhapus otomatis setelah 7 hari (paket Free). Pemulihan lewat `ops/restore.sh`, yang menghapus ulang akun yang dihapus user sesudah cadangan dibuat. Panduan: `docs/BACKUP.md`.
 - **Header keamanan:** CSP (izinkan `wasm-unsafe-eval` untuk WASM), HSTS, frame-ancestors none.
 - **Rate limit** di Go API (per user + per IP) untuk endpoint tulis dan simulasi native.
 

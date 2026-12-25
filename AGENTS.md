@@ -15,6 +15,7 @@ Kira adalah simulator keuangan pribadi (proyek portofolio). Desain lengkap: `doc
   - `auth`: verifikasi JWT dari Better Auth (kunci publik lewat view `auth.v_jwks`). Tabel `auth.*` lain milik Next.js.
   - `httpapi`: handler tipis + pemetaan error. `platform`: config, DB, transaksi.
   - `db/migrations` (goose), `db/queries/<modul>` (sqlc → `internal/<modul>/store`).
+- `ops/`: backup harian Neon & pemulihan database (`docs/BACKUP.md`). Masa simpan 7 hari dijanjikan di `/privacy`. Log GitHub Actions publik: jangan cetak respons API Neon.
 - `packages/engine/`: engine simulasi Go murni (kartu di `doc.go`); `cmd/wasm` → `apps/web/public/engine/engine.wasm` (di-commit). Di web: `apps/web/lib/engine` (worker + `useProjection`).
 - `packages/api-spec/openapi.yaml`: kontrak API, sumber kebenaran Go & TS.
 - `packages/api-client`: client TS hasil generate.

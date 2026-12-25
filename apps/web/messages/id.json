@@ -918,7 +918,7 @@
     "metaTitle": "Kebijakan privasi · Kira",
     "metaDescription": "Data apa yang disimpan Kira, untuk apa, siapa yang memprosesnya, dan cara mengunduh atau menghapusnya.",
     "title": "Kebijakan privasi",
-    "updated": "Berlaku sejak 25 Desember 2026",
+    "updated": "Berlaku sejak 26 Desember 2026",
     "intro": "Kira adalah proyek pribadi dalam tahap beta tertutup. Halaman ini menjelaskan data apa yang disimpan, untuk apa, siapa yang ikut memprosesnya, dan apa hakmu sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP).",
     "back": "Kembali ke Kira",
     "contactCta": "Hubungi lewat WhatsApp",
@@ -972,7 +972,7 @@
         "items": [
           "Selama akunmu aktif.",
           "Saat kamu menghapus akun, semua datamu dihapus seketika, termasuk login dan semua sesi. Pemakaian AI digabung menjadi total anonim yang tidak lagi terhubung ke kamu. Kode undangan tetap tercatat terpakai, tanpa email.",
-          "Salinan cadangan otomatis milik penyedia database ikut terhapus saat masa simpannya habis."
+          "Database dicadangkan setiap hari, dan setiap cadangan terhapus otomatis setelah 7 hari. Data akun yang sudah kamu hapus bisa masih ada di cadangan sampai saat itu. Kalau cadangan pernah dipakai untuk pemulihan, akun yang sudah kamu hapus akan dihapus lagi."
         ]
       },
       {

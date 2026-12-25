@@ -374,7 +374,7 @@ Persiapan yang sudah ikut terbayar di 8 minggu ini: desain mobile-first, engine 
 | **10** | Kode selesai | Target "< 3 menit" belum diukur |
 | **11** | **Sebagian**: transaksi & impor CSV selesai | Parser e-statement PDF (mulai dari BCA) |
 | **12** | Kode selesai | Kriteria "gajian pertama user beta" menunggu undangan |
-| **13** | **Sebagian**: ekspor JSON & hapus akun selesai (`/settings`, pemakaian AI dianonimkan); kuota AI per user (30 pesan/hari, US$1/bulan; demo tetap per hash IP); halaman `/privacy` (id/en, kontak WhatsApp pengelola). Sentry tanpa PII terverifikasi lewat test payload (kebocoran di pesan error, query, dan breadcrumb ditutup) | Tinjau teks privasi (sebaiknya oleh yang paham hukum; janji: notifikasi kebocoran, pemberitahuan perubahan), backup/branch Neon, metrik validasi, undangan gelombang pertama. Belum ditangani: jawaban AI yang masih di-stream saat hapus akun bisa mencatat satu baris pemakaian lagi |
+| **13** | **Sebagian**: ekspor JSON & hapus akun selesai (`/settings`, pemakaian AI dianonimkan); kuota AI per user (30 pesan/hari, US$1/bulan; demo tetap per hash IP); halaman `/privacy` (id/en, kontak WhatsApp pengelola). Sentry tanpa PII terverifikasi lewat test payload (kebocoran di pesan error, query, dan breadcrumb ditutup) | Tinjau teks privasi (sebaiknya oleh yang paham hukum; janji: notifikasi kebocoran, pemberitahuan perubahan), pasang secret backup harian & latihan pemulihan di Neon (`docs/BACKUP.md`), metrik validasi, undangan gelombang pertama. Belum ditangani: jawaban AI yang masih di-stream saat hapus akun bisa mencatat satu baris pemakaian lagi |
 
 **Estimasi:** ±6,5 minggu (impor CSV + PDF menambah ±1 minggu di M11) dengan asumsi jam kerja yang sama (§6).
 

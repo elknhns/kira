@@ -918,7 +918,7 @@
     "metaTitle": "Privacy policy · Kira",
     "metaDescription": "What data Kira keeps, why, who processes it, and how to download or delete it.",
     "title": "Privacy policy",
-    "updated": "Effective 25 December 2026",
+    "updated": "Effective 26 December 2026",
     "intro": "Kira is a personal project in closed beta. This page explains what data is kept, why, who else processes it, and your rights under Indonesia's Personal Data Protection Law (Law No. 27 of 2022, UU PDP).",
     "back": "Back to Kira",
     "contactCta": "Contact on WhatsApp",
@@ -972,7 +972,7 @@
         "items": [
           "For as long as your account is active.",
           "When you delete your account, all your data is deleted immediately, including your sign-in and every session. AI usage is merged into anonymous totals no longer linked to you. Your invite code stays marked as used, without the email.",
-          "Automatic backups kept by the database provider are removed when their retention period ends."
+          "The database is backed up daily, and each backup is deleted automatically after 7 days. Data from an account you deleted can remain in backups until then. If a backup is ever used to restore the database, accounts you had deleted are deleted again."
         ]
       },
       {

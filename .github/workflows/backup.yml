@@ -1,0 +1,28 @@
+name: Backup database
+
+# Cadangan harian production sebagai branch Neon yang terhapus sendiri setelah 7 hari (docs/BACKUP.md).
+# Paket Free Neon tidak punya backup terjadwal. Gagal = email dari GitHub ke pemilik repo.
+on:
+  schedule:
+    - cron: "17 20 * * *" # 03.17 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Mati sampai variabel NEON_PROJECT_ID diisi, supaya fork tidak ikut menjalankannya.
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.NEON_PROJECT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ops/neon-backup.sh
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
